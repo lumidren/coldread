@@ -1,0 +1,19 @@
+target/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+/out/
+/build/
+.render/
+.heavy.lock/
+*.kicad_prl
+*-backups/
+*-draft.jpg
+# The sealed seed stays out of the repo until the one final run opens it.
+# Its SHA-256 is in docs/sealed-seed.sha256 from the first commit.
+/.sealed/
+# Resumable long-job state
+/docs/results/**/*.part
