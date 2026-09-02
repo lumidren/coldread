@@ -1,0 +1,58 @@
+# Decisions
+
+Choices made without asking, with the reason. Newest at the bottom. Nobody was awake to ask, so each one is written down.
+
+## D1. The name is COLDREAD
+
+The brief called the project STRANGER. A few minutes into the run the owner wrote "change the name" and gave no replacement. Picked COLDREAD: a cold read is working out a stranger from their tells, which is what the ECU does to an engine, and it echoes cold start. The tagline stays: "It has never met your engine." The second board keeps the name DOUBLE. Folder and GitHub repo are `coldread`, not `stranger`.
+
+## D2. What is keyed and what may be shuffled
+
+Keyed (fixed, cannot be plugged wrong): battery and ground, the crank sensor, the wideband oxygen sensor (it has its own six-way plug and its own interface chip), the knock sensor pair (shielded two-way plugs) and the throttle motor (H-bridge pair).
+
+Shuffled freely inside a group:
+
+- OUT: 16 identical protected low-side outputs. Any injector, coil, relay or solenoid on any of them.
+- AN: 12 analogue inputs, each with a pull-up the ECU can switch. MAP, throttle tracks, pedal tracks, coolant, intake air, oil pressure, or nothing.
+- DIN: 4 digital inputs. Cam sensor, switches, or nothing.
+
+Reason: the brief names power, ground and crank as keyed and says outputs, switches and analogue sensors may be shuffled. The wideband and knock plugs are physically different connectors on any real loom, so keying them costs nothing and removes a hazard.
+
+## D3. All 16 outputs are the same circuit
+
+The brief wants injectors told from coils by their current rise. That only makes sense if a coil can land on any output, so every output is the same clamp-protected driver with current sense and a flyback-time comparator. Eight are labelled INJ and eight IGN on the board for people who do want to wire it the usual way.
+
+## D4. Electronic throttle only
+
+COLDREAD moves the throttle itself. That is how it finds the throttle sensor pins, and throttle is one of the three things the futures engine plans. A cable throttle engine is out of scope and is refused at wake-up with that reason.
+
+## D5. A fourth answer to the 360-degree problem: spark-gap pressure sensing
+
+With shuffled coils, "safe test firing" is not safe on its own. A coil fired at the wrong one of its cylinder's four dead-centre slots can land at the end of the intake stroke with the valve open. So before any fuel, each coil is fired in air at each slot and the flyback time is measured. Breakdown voltage rises with gas pressure, so the slot with the shortest spark is that coil's compression stroke. No fuel is present, so no slot is dangerous. Cam signal, intake pressure pulses and test firing are still implemented and compared. This needs the flyback comparator from D3.
+
+## D6. Processors and the operation budget
+
+- Futures engine: Teensy 4.1 plug-in module (NXP i.MX RT1062, Cortex-M7, 600 MHz, double-precision FPU).
+- Safety core: Raspberry Pi Pico 2 (RP2350), castellated, on its own regulator, with its own fuel and spark cut-off transistors.
+
+The budget is counted in estimated Cortex-M7 cycles, not laptop time. Every model function has a fixed worst-case cycle cost. The fixed budget is the shortest firing interval COLDREAD supports (8 cylinders at the 8000 rpm design ceiling, 1.875 ms) times the clock, divided by a safety factor of 8. Derivation with datasheet sources: `docs/budget.md`. Real chip timing is pending until it runs on a Teensy.
+
+## D7. The sealed engines
+
+A 32-byte seed was drawn from the operating system before any ECU code existed. Only its SHA-256 is in the repo (`docs/sealed-seed.sha256`, first commit). The seed file is git-ignored. The sealed generator is a different crate from the development generator. `coldread-bench sealed` refuses to run without the seed, checks the hash, and refuses to run a second time once `docs/results/sealed/OPENED` exists. After the one run, the seed is published next to the results so anyone can check the hash and repeat it.
+
+## D8. No heap, no std in the ECU and the safety core
+
+`coldread-ecu` and `coldread-safety` are `no_std`, fixed-size, and use `libm` for maths, so the same source is ready for the real chips. They cannot be compiled for ARM on this machine (no ARM toolchain), so that build is pending.
+
+## D9. Who cranks
+
+The human does, with the key. COLDREAD does not own the starter. It watches the crank sensor and meets the engine while the starter turns it.
+
+## D10. Idle speed is chosen, not told
+
+There is no setup, so COLDREAD picks its own idle target from the cylinder count it found, then lowers it while the speed stays smooth.
+
+## D11. Dependencies
+
+Std-only HTTP server and JSON, as in the sibling repos. `libm` for `no_std` maths. `ed25519-dalek` and `sha2` (already in the cargo cache) for signed updates. Nothing is installed or downloaded.
