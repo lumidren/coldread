@@ -1,0 +1,8 @@
+[package]
+name = "coldread-wire"
+description = "The pins. The only thing the ECU and the engine have in common."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
