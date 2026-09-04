@@ -1,0 +1,9 @@
+[package]
+name = "hidden-engine"
+description = "The opponent: a crank-angle petrol engine simulator the ECU can only touch through pins."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../wire" }
