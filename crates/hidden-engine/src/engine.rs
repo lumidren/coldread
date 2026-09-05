@@ -270,6 +270,7 @@ pub struct Engine {
     t_cool: f64,
     outs: [OutState; N_OUT],
     vbatt: f64,
+    v_open: f64,
     fuel_p: f64,
     key_s: f64,
     etb_u: f64,
@@ -373,6 +374,7 @@ impl Engine {
             t_cool: spec.t_coolant0,
             outs: [OutState::NEW; N_OUT],
             vbatt: 12.6,
+            v_open: 12.6,
             fuel_p: 0.0,
             key_s: 0.0,
             etb_u: spec.etb.limp,
@@ -494,18 +496,18 @@ impl Engine {
             self.key_s = 0.0;
         }
 
-        // Battery.
+        // Starter: a permanent-magnet DC motor on a battery with internal resistance.
+        // Current falls in a straight line from stall to the free speed, torque follows
+        // current, and the terminals sag by current times internal resistance.
         let w_free = self.spec.starter_free_rpm * PI / 30.0;
-        let starter_on = human.cranking && human.key_on && self.w2 < w_free;
-        let slip = if starter_on { (1.0 - self.w2 / w_free).max(0.0) } else { 0.0 };
-        let v_target = if starter_on {
-            12.4 - 0.5 - 2.2 * slip
-        } else if self.running_s > 0.3 {
-            14.1
-        } else {
-            12.6
-        };
-        self.vbatt += (v_target - self.vbatt) * (DT / 0.03);
+        let engaged = human.cranking && human.key_on;
+        let slip = if engaged { (1.0 - self.w2 / w_free).max(0.0) } else { 0.0 };
+        let starter_on = engaged && slip > 0.0;
+        let v_open = if self.running_s > 0.3 { 14.1 } else { 12.6 };
+        self.v_open += (v_open - self.v_open) * (DT / 0.4);
+        // 40 % of the loop resistance is inside the battery; a freewheeling motor still draws a little.
+        let sag = if engaged { 0.4 * self.v_open * slip.max(0.03) } else { 0.0 };
+        self.vbatt = self.v_open - sag;
 
         self.electrical(cmd, human, t0, t1);
         self.throttle_body(cmd, human);
@@ -530,7 +532,7 @@ impl Engine {
             self.w1 = 0.0;
             0.0
         };
-        let t_start = if starter_on { self.spec.starter_stall * slip * (self.vbatt / 12.0) } else { 0.0 };
+        let t_start = if starter_on { self.spec.starter_stall * slip * (self.v_open / 12.6) } else { 0.0 };
         let t_load = if self.w2 > 0.05 { human.load_torque } else { 0.0 };
         let a2 = (-t_spring + t_start - t_load) / (self.spec.j_fly + human.load_inertia.max(0.0));
         let theta_old = self.theta;
