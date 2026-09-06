@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "crates/wire",
     "crates/hidden-engine",
+    "crates/ecu",
+    "crates/rig",
 ]
 
 [workspace.package]

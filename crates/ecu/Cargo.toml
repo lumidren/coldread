@@ -1,0 +1,10 @@
+[package]
+name = "coldread-ecu"
+description = "COLDREAD: the engine computer. It is told four numbers and reads the rest from its pins."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../wire" }
+libm = { workspace = true }
