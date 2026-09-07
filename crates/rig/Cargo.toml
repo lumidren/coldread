@@ -1,0 +1,11 @@
+[package]
+name = "coldread-rig"
+description = "The desk rig: joins the ECU and a hidden engine with simulated wires, delay and noise."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../wire" }
+coldread-ecu = { path = "../ecu" }
+hidden-engine = { path = "../hidden-engine" }
