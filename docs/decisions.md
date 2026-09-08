@@ -28,7 +28,9 @@ COLDREAD moves the throttle itself. That is how it finds the throttle sensor pin
 
 ## D5. A fourth answer to the 360-degree problem: spark-gap pressure sensing
 
-With shuffled coils, "safe test firing" is not safe on its own. A coil fired at the wrong one of its cylinder's four dead-centre slots can land at the end of the intake stroke with the valve open. So before any fuel, each coil is fired in air at each slot and the flyback time is measured. Breakdown voltage rises with gas pressure, so the slot with the shortest spark is that coil's compression stroke. No fuel is present, so no slot is dangerous. Cam signal, intake pressure pulses and test firing are still implemented and compared. This needs the flyback comparator from D3.
+With shuffled coils, "safe test firing" is not safe on its own. A coil fired at the wrong one of its cylinder's dead-centre slots can land at the end of the intake stroke with the valve open. So before any fuel, each coil is fired in air at each slot and the flyback time is measured. Breakdown voltage rises with gas density, so the slot with the shortest spark is that coil's compression stroke. No fuel is present, so no slot is dangerous. Cam signal, intake pressure pulses and test firing are still implemented and compared. This needs the flyback comparator from D3.
+
+The physics is not ours. US 5,410,253 (Delco, 1995, expired) finds the compression cylinder of a wasted-spark pair from spark behaviour, and SAE 1999-01-1115 reports breakdown voltage following cylinder pressure. What is done here is the no-fuel, low-side, flyback-time variant, used to map shuffled coils. Whether that variant is new is unknown; see `docs/prior-art.md` 8.1.
 
 ## D6. Processors and the operation budget
 
@@ -56,3 +58,15 @@ There is no setup, so COLDREAD picks its own idle target from the cylinder count
 ## D11. Dependencies
 
 Std-only HTTP server and JSON, as in the sibling repos. `libm` for `no_std` maths. `ed25519-dalek` and `sha2` (already in the cargo cache) for signed updates. Nothing is installed or downloaded.
+
+## D12. Patents to review before any hardware is sold or shipped
+
+US 11,268,471 and US 11,415,070 (Caterpillar, both granted 2022) cover telling injector types apart from the current waveform and rise time. COLDREAD's wire probing measures resistance and inductance to tell a coil from an injector, which is nearby. This is a research design and nothing is being sold, but a lawyer must read both before that changes. Recorded here so it is not forgotten.
+
+## D13. The starter in the hidden engines is a permanent-magnet DC motor on a battery with internal resistance
+
+The first version used an invented torque curve with a lagged battery voltage. It was replaced by the textbook motor: current falls in a straight line from stall to free speed, torque follows current, terminals sag by current times internal resistance. This matters because COLDREAD reads the starter's torque from battery sag when it looks for top dead centre. A series-wound starter (torque rising faster than current) would break that proportionality. It is listed as a limit and the sealed engines may contain one.
+
+## D14. Top dead centre is found by a physical fit, with the uncertainty set from data
+
+The bottom of the cranking speed dip is 7 to 21 degrees before top dead centre (measured, `docs/identifiability.md`), because the starter pushes hardest when the crank is slowest. The fit in `crates/ecu/src/rhythm.rs` removes the starter using battery sag and fits one adiabatic compression bump per cylinder. Its own statistical error (about 1 degree) understates the real one, so a floor of 2.0 degrees, plus up to 2.5 more when compressions overlap, is added. Those constants come from development engines only.
