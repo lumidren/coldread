@@ -75,6 +75,7 @@ pub struct Crank {
     sync_err: u8,
     ring_mid: [f64; RING],
     ring_w: [f32; RING],
+    ring_span: [u16; RING],
     ring_head: usize,
     ring_len: usize,
 }
@@ -114,6 +115,7 @@ impl Crank {
             sync_err: 0,
             ring_mid: [0.0; RING],
             ring_w: [0.0; RING],
+            ring_span: [1; RING],
             ring_head: 0,
             ring_len: 0,
         }
@@ -228,7 +230,7 @@ impl Crank {
                     return None;
                 }
                 let omega = span as f32 * (core::f32::consts::TAU / self.slots as f32) / (p as f32 * 1.0e-6);
-                self.push(self.abs_slot as f64 - span as f64 * 0.5, omega);
+                self.push(self.abs_slot as f64 - span as f64 * 0.5, omega, span);
                 Some(Tooth { span, omega })
             }
             CrankState::Learning | CrankState::Lost => {
@@ -337,9 +339,10 @@ impl Crank {
         }
     }
 
-    fn push(&mut self, mid: f64, w: f32) {
+    fn push(&mut self, mid: f64, w: f32, span: u16) {
         self.ring_mid[self.ring_head] = mid;
         self.ring_w[self.ring_head] = w;
+        self.ring_span[self.ring_head] = span;
         self.ring_head = (self.ring_head + 1) % RING;
         self.ring_len = (self.ring_len + 1).min(RING);
     }
@@ -365,6 +368,44 @@ impl Crank {
     /// Half the speed squared at `x`: kinetic energy per unit inertia.
     pub fn energy_at(&self, x: f64) -> Option<f32> {
         self.omega_at(x).map(|w| 0.5 * w * w)
+    }
+
+    /// Mean speed over `x - half .. x + half` slots, from the time the crank took to cross it.
+    /// At speed, one tooth period is so short that timer jitter swamps it; a span of several
+    /// teeth is timed by its two end edges only, so the error shrinks with the span.
+    /// Falls back to interpolation when the window holds fewer than two periods.
+    pub fn omega_mean(&self, x: f64, half: f64) -> Option<f32> {
+        if half < 1.0 {
+            return self.omega_at(x);
+        }
+        let mut newest: Option<f64> = None;
+        let (mut slots, mut time) = (0.0f64, 0.0f64);
+        let mut k_used = 0;
+        for k in 0..self.ring_len {
+            let i = (self.ring_head + RING - 1 - k) % RING;
+            let m = self.ring_mid[i];
+            if newest.is_none() {
+                newest = Some(m);
+            }
+            if m > x + half {
+                continue;
+            }
+            if m < x - half {
+                break;
+            }
+            let span = self.ring_span[i] as f64;
+            slots += span;
+            time += span / self.ring_w[i] as f64;
+            k_used += 1;
+        }
+        // The window must be complete on the new side before it is used.
+        if newest? < x + half {
+            return None;
+        }
+        if k_used < 2 || time <= 0.0 {
+            return self.omega_at(x);
+        }
+        Some((slots / time) as f32)
     }
 }
 
