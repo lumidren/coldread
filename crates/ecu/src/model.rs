@@ -15,22 +15,42 @@
 use crate::math::{cdf, phi, sq};
 use libm::sqrtf;
 
-/// Recursive least squares with exponential forgetting.
+/// Recursive least squares, written as a Kalman filter on constant coefficients.
+///
+/// There is no exponential forgetting: an engine that sits at one operating point would
+/// inflate the covariance in every direction it is not exercising, and the coefficients
+/// would then run away on noise. Instead the filter re-opens only when it is surprised:
+/// if an observation lands more than two standard deviations from what was predicted,
+/// each coefficient gets back a fraction of its prior variance, never past the prior.
+/// So what has been learned stays learned while it keeps predicting well, a direction
+/// never visited stays as uncertain as it was at the start, and wear is still followed.
 #[derive(Clone, Copy, Debug)]
 pub struct Rls<const N: usize> {
     pub w: [f32; N],
     pub p: [[f32; N]; N],
-    pub forget: f32,
+    /// Prior variance of each coefficient.
+    pub p0: [f32; N],
+    /// Fraction of the prior variance returned when an observation is a surprise.
+    pub regrow: f32,
+    pub surprises: u32,
     pub updates: u32,
 }
 
 impl<const N: usize> Rls<N> {
-    pub fn new(w: [f32; N], var: [f32; N], forget: f32) -> Self {
-        let mut p = [[0.0; N]; N];
+    pub fn new(w: [f32; N], var: [f32; N], regrow: f32) -> Self {
+        let mut r = Rls { w, p: [[0.0; N]; N], p0: var, regrow, surprises: 0, updates: 0 };
+        r.set_prior(w, var);
+        r
+    }
+    /// Replace the prior: mean and one variance per coefficient.
+    pub fn set_prior(&mut self, w: [f32; N], var: [f32; N]) {
+        self.w = w;
+        self.p = [[0.0; N]; N];
+        self.p0 = var;
         for i in 0..N {
-            p[i][i] = var[i];
+            self.p[i][i] = var[i];
         }
-        Rls { w, p, forget, updates: 0 }
+        self.updates = 0;
     }
     pub fn predict(&self, x: &[f32; N]) -> f32 {
         let mut y = 0.0;
@@ -59,12 +79,12 @@ impl<const N: usize> Rls<N> {
                 px[i] += self.p[i][j] * x[j];
             }
         }
-        let mut s = r * self.forget;
+        let mut s = r;
         for i in 0..N {
             s += x[i] * px[i];
         }
         let e = y - self.predict(x);
-        if s <= 1.0e-20 || !e.is_finite() {
+        if s <= 1.0e-20 || !e.is_finite() || !s.is_finite() {
             return e;
         }
         for i in 0..N {
@@ -72,12 +92,16 @@ impl<const N: usize> Rls<N> {
         }
         for i in 0..N {
             for j in 0..N {
-                self.p[i][j] = (self.p[i][j] - px[i] * px[j] / s) / self.forget;
+                self.p[i][j] -= px[i] * px[j] / s;
             }
         }
-        // Keep the covariance from blowing up in directions that are never excited.
-        for i in 0..N {
-            self.p[i][i] = self.p[i][i].min(1.0e6);
+        if e * e > 4.0 * s && self.updates > 10 {
+            self.surprises = self.surprises.saturating_add(1);
+            for i in 0..N {
+                if self.p[i][i] < self.p0[i] {
+                    self.p[i][i] += self.regrow * self.p0[i];
+                }
+            }
         }
         self.updates = self.updates.saturating_add(1);
         e
@@ -99,12 +123,14 @@ impl KnockBelief {
     pub fn prior() -> KnockBelief {
         let mut p = [[0.0; 4]; 4];
         p[0][0] = 2.0;
-        p[1][1] = 0.3;
+        p[1][1] = 1.0;
         p[2][2] = 1.0;
         p[3][3] = 0.3;
-        KnockBelief { w: [0.5, 1.2, 4.0, -0.6], p, seen_knock: 0, seen_quiet: 0 }
+        // Knock comes on steeply with timing: a handful of degrees takes an engine from quiet to
+        // knocking on most firings. Hence the large weight on advance.
+        KnockBelief { w: [0.5, 4.0, 4.0, -0.6], p, seen_knock: 0, seen_quiet: 0 }
     }
-    /// Features: 1, advance relative to best-torque timing (per 10 degrees), load above 0.8, speed.
+    /// Features: 1, advance relative to a fixed reference timing (per 10 degrees), load above 0.8, speed.
     pub fn x(adv_rel: f32, load: f32, n: f32) -> [f32; 4] {
         [1.0, adv_rel / 10.0, load - 0.8, (n - 2.0) / 2.0]
     }
@@ -124,7 +150,7 @@ impl KnockBelief {
         let (m, v) = self.mv(x);
         cdf(m / sqrtf(v))
     }
-    /// Most advance (relative to best-torque timing, degrees) that keeps the knock probability under `eps`.
+    /// Most advance (relative to the fixed reference timing, degrees) that keeps the knock probability under `eps`.
     pub fn limit(&self, load: f32, n: f32, eps_z: f32) -> f32 {
         // Solve m + w1 * a/10 = eps_z * sqrt(v) by two fixed-point passes (v depends weakly on a).
         let mut a = 0.0f32;
@@ -132,7 +158,7 @@ impl KnockBelief {
             let x = KnockBelief::x(a, load, n);
             let (m, v) = self.mv(&x);
             let rest = m - self.w[1] * x[1];
-            let w1 = self.w[1].max(0.2);
+            let w1 = self.w[1].max(1.0);
             a = 10.0 * (eps_z * sqrtf(v) - rest) / w1;
             a = a.clamp(-40.0, 10.0);
         }
@@ -170,7 +196,7 @@ impl KnockBelief {
         }
         // The belief never forgets completely that it could be wrong.
         self.p[0][0] = self.p[0][0].max(0.02);
-        self.w[1] = self.w[1].max(0.3);
+        self.w[1] = self.w[1].max(1.0);
     }
 }
 
@@ -264,12 +290,12 @@ impl Model {
         Model {
             n_cyl: n_cyl as f32,
             event_rad,
-            air: Rls::new([0.0; 4], [1.0e4, 1.0e3, 1.0e4, 1.0e3], 0.999),
-            thr: Rls::new([0.0; 3], [1.0e6, 1.0e8, 1.0e8], 0.999),
+            air: Rls::new([0.0; 4], [1.0e4, 1.0e3, 1.0e4, 1.0e3], 0.02),
+            thr: Rls::new([0.0; 3], [1.0e6, 1.0e8, 1.0e8], 0.02),
             kappa: 0.0,
-            tq: Rls::new([0.0, 0.0, 0.0], [1.0e6, 1.0e8, 1.0e6], 0.9995),
+            tq: Rls::new([0.0, 0.0, 0.0], [1.0e6, 1.0e8, 1.0e6], 0.02),
             // Prior from the shape of flame travel: slower in crank angle at speed and at light load.
-            mbt: Rls::new([8.0, 4.0, 18.0], [60.0, 6.0, 80.0], 0.9998),
+            mbt: Rls::new([8.0, 4.0, 18.0], [16.0, 1.0, 25.0], 0.02),
             knock: KnockBelief::prior(),
             k_spark: 4.0e-4,
             v_baro,
@@ -324,16 +350,33 @@ impl Model {
         };
         u.clamp(0.0, 1.0)
     }
+    /// A fixed reference for spark timing, used only to give the knock belief a stable axis:
+    /// knock depends on where the spark really is, not on where best torque is believed to be.
+    pub fn adv_ref(n: f32, load: f32) -> f32 {
+        8.0 + 4.0 * n + 18.0 * (1.0 - load.min(1.0))
+    }
+    /// Best-torque advance the model believes in. It is learned, but never allowed more than
+    /// 12 degrees from the reference: the evidence for it is weak (see docs/identifiability.md),
+    /// and a belief that wanders costs torque one way and risks knock the other.
     pub fn mbt_adv(&self, n: f32, load: f32) -> f32 {
-        self.mbt.predict(&[1.0, n, 1.0 - load]).clamp(-5.0, 60.0)
+        let r = Model::adv_ref(n, load);
+        self.mbt.predict(&[1.0, n, 1.0 - load]).clamp(r - 12.0, r + 12.0)
     }
 
     /// One firing forward. This is the function the futures engine calls thousands of times.
     pub fn step(&self, s: &State, a: &Action) -> Outcome {
+        self.step_with(s, a, None)
+    }
+
+    /// One firing forward, where the charge that burns in this firing was drawn in earlier and
+    /// is given as `air_burning`. Air let in now changes the manifold now, but it only makes
+    /// torque a cycle later. Without this the planner would believe the throttle acts at once.
+    pub fn step_with(&self, s: &State, a: &Action, air_burning: Option<f32>) -> Outcome {
         let omega = sqrtf(2.0 * s.e.max(1.0));
         let n = omega * 9.549_297e-3; // rad/s to krpm
         let dt = self.event_rad / omega;
-        let air = self.air_mg(s.v, n);
+        let air_in = self.air_mg(s.v, n);
+        let air = air_burning.unwrap_or(air_in);
         let load = (air / self.air_wot(n)).clamp(0.0, 1.5);
         let adv_rel = a.adv - self.mbt_adv(n, load);
         let eta = (1.0 - self.k_spark * sq(adv_rel)).max(0.0);
@@ -342,10 +385,10 @@ impl Model {
         let e = (s.e + work).max(1.0);
         let pr = self.pressure_ratio(s.v, n);
         let flow_in = self.thr_area(a.throttle) * psi(pr);
-        let flow_out = air * self.n_cyl * n * (1000.0 / 120.0);
+        let flow_out = air_in * self.n_cyl * n * (1000.0 / 120.0);
         let v = (s.v + self.kappa * (flow_in - flow_out) * dt).clamp(self.v_zero(n), self.v_baro);
-        let p_knock = self.knock.prob(&KnockBelief::x(adv_rel, load, n));
-        Outcome { e, v, air, work, p_knock, load, adv_rel }
+        let p_knock = self.knock.prob(&KnockBelief::x(a.adv - Model::adv_ref(n, load), load, n));
+        Outcome { e, v, air: air_in, work, p_knock, load, adv_rel }
     }
 }
 
@@ -355,7 +398,7 @@ mod tests {
 
     #[test]
     fn rls_recovers_a_line() {
-        let mut r: Rls<2> = Rls::new([0.0; 2], [1.0e3; 2], 1.0);
+        let mut r: Rls<2> = Rls::new([0.0; 2], [1.0e3; 2], 0.0);
         for k in 0..200 {
             let x = (k % 17) as f32 * 0.3;
             r.update(&[1.0, x], 2.0 + 0.7 * x, 0.01);
@@ -363,6 +406,28 @@ mod tests {
         assert!((r.w[0] - 2.0).abs() < 0.02 && (r.w[1] - 0.7).abs() < 0.01, "{:?}", r.w);
         // Asked far outside what it has seen, it says it is guessing.
         assert!(r.var(&[1.0, 50.0]) > 10.0 * r.var(&[1.0, 2.0]));
+    }
+
+    #[test]
+    fn sitting_at_one_point_does_not_make_coefficients_run_away() {
+        // Prior: y = 60 x1, offset and x2 terms near zero. Truth is y = 116.4 x1, seen only near x1 = 0.67.
+        let mut r: Rls<3> = Rls::new([60.0, 0.0, 0.0], [900.0, 400.0, 100.0], 0.02);
+        let mut seed = 12345u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) as f32 / 16_777_216.0 - 0.5
+        };
+        for _ in 0..50_000 {
+            let x = [0.67 + 0.03 * noise(), 1.0, 1.24 + 0.02 * noise()];
+            r.update(&x, 116.4 * x[0] + 2.0 * noise(), 4.0);
+        }
+        assert!((r.predict(&[0.67, 1.0, 1.24]) - 78.0).abs() < 1.0);
+        // Far from that point the answer must still be of the prior's order, not thousands.
+        let far = r.predict(&[4.3, 1.0, 5.0]);
+        assert!(far > 100.0 && far < 600.0, "extrapolation ran away: {far} with {:?}", r.w);
+        for i in 0..3 {
+            assert!(r.p[i][i] <= r.p0[i] * 1.01);
+        }
     }
 
     #[test]
@@ -377,9 +442,10 @@ mod tests {
         let lim1 = k.limit(1.0, 2.0, -1.64);
         assert!(lim1 > lim0 + 5.0, "quiet firings should let timing creep forward: {lim0} -> {lim1}");
         // A knock pulls it back at once.
-        let before = k.limit(1.0, 2.0, -1.64);
-        k.observe(&KnockBelief::x(before, 1.0, 2.0), true);
-        assert!(k.limit(1.0, 2.0, -1.64) < before);
+        let x = KnockBelief::x(lim1, 1.0, 2.0);
+        let before = k.prob(&x);
+        k.observe(&x, true);
+        assert!(k.prob(&x) > before);
     }
 
     #[test]
