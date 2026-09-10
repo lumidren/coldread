@@ -5,7 +5,15 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod blackbox;
 pub mod crank;
+pub mod ecu;
+pub mod futures;
 pub mod math;
-pub mod told;
+pub mod model;
+pub mod probe;
 pub mod rhythm;
+pub mod told;
+
+pub use ecu::{ControlMode, Ecu, Phase, Refusal};
+pub use told::Told;
