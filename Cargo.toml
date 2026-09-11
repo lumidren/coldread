@@ -4,6 +4,7 @@ members = [
     "crates/wire",
     "crates/hidden-engine",
     "crates/ecu",
+    "crates/safety",
     "crates/rig",
 ]
 

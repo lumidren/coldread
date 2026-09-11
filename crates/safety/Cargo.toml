@@ -1,0 +1,9 @@
+[package]
+name = "coldread-safety"
+description = "The safety core: small, separate, and not overridable by the clever part."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../wire" }
