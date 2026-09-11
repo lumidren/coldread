@@ -2,4 +2,86 @@
 //! meet through `coldread_wire` frames that pass through `Harness` (delay and noise).
 
 pub mod harness;
-pub use harness::Harness;
+pub use harness::{Harness, Noise};
+
+use coldread_ecu::{Ecu, Phase, Told};
+use coldread_wire::{EcuIn, EcuOut};
+use hidden_engine::{Engine, EngineSpec, Human};
+
+/// The four things the ECU may be told, read off the box the engine kit came in.
+pub fn told_for(spec: &EngineSpec) -> Told {
+    Told { afr_stoich: spec.afr_stoich as f32, lhv: spec.lhv as f32, rev_ceiling: spec.rev_ceiling as f32, inj_flow: spec.inj_nominal as f32 }
+}
+
+/// An ECU, a hidden engine, and the wires between them, in one process.
+pub struct Rig {
+    pub engine: Engine,
+    pub harness: Harness,
+    pub ecu: Ecu,
+    pub human: Human,
+    pub last_in: EcuIn,
+    pub last_out: EcuOut,
+    /// Release the key by itself once the engine carries itself, as a person does.
+    pub auto_key: bool,
+    carried_ticks: u32,
+    pub crank_started_us: Option<u64>,
+    pub crank_released_us: Option<u64>,
+}
+
+impl Rig {
+    pub fn new(spec: EngineSpec, seed: u64) -> Rig {
+        Rig::with_noise(spec, seed, Noise::default())
+    }
+
+    pub fn with_noise(spec: EngineSpec, seed: u64, noise: Noise) -> Rig {
+        let told = told_for(&spec);
+        Rig {
+            engine: Engine::new(spec, seed),
+            harness: Harness::new(seed, noise),
+            ecu: Ecu::new(told),
+            human: Human::default(),
+            last_in: EcuIn::QUIET,
+            last_out: EcuOut::SILENT,
+            auto_key: true,
+            carried_ticks: 0,
+            crank_started_us: None,
+            crank_released_us: None,
+        }
+    }
+
+    /// One 50 us tick of both sides.
+    pub fn tick(&mut self) {
+        let cmd = self.ecu.step(&self.last_in);
+        let to_engine = self.harness.to_engine(&cmd);
+        let raw = self.engine.step(&to_engine, &self.human);
+        self.last_in = self.harness.to_ecu(&raw);
+        self.last_out = cmd;
+        if self.auto_key {
+            // Turn the key when the ECU says it is ready, let go when the engine has caught.
+            if self.ecu.phase == Phase::WaitCrank && !self.human.cranking && self.crank_released_us.is_none() {
+                self.human.cranking = true;
+                self.crank_started_us = Some(raw.t);
+            }
+            if self.human.cranking {
+                let rpm = self.engine.rpm();
+                self.carried_ticks = if rpm > 480.0 { self.carried_ticks + 1 } else { 0 };
+                let gave_up = self.ecu.phase == Phase::Refused || raw.t - self.crank_started_us.unwrap_or(0) > 20_000_000;
+                if self.carried_ticks > 6000 || gave_up {
+                    self.human.cranking = false;
+                    self.crank_released_us = Some(raw.t);
+                }
+            }
+        }
+    }
+
+    pub fn run(&mut self, seconds: f64) {
+        let n = (seconds / (coldread_wire::TICK_US as f64 * 1.0e-6)) as u64;
+        for _ in 0..n {
+            self.tick();
+        }
+    }
+
+    pub fn time_s(&self) -> f64 {
+        self.last_in.t as f64 * 1.0e-6
+    }
+}
