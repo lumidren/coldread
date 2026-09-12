@@ -8,4 +8,5 @@ license.workspace = true
 [dependencies]
 coldread-wire = { path = "../wire" }
 coldread-ecu = { path = "../ecu" }
+coldread-safety = { path = "../safety" }
 hidden-engine = { path = "../hidden-engine" }

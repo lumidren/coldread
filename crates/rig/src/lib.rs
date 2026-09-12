@@ -5,6 +5,7 @@ pub mod harness;
 pub use harness::{Harness, Noise};
 
 use coldread_ecu::{Ecu, Phase, Told};
+use coldread_safety::Safety;
 use coldread_wire::{EcuIn, EcuOut};
 use hidden_engine::{Engine, EngineSpec, Human};
 
@@ -18,6 +19,10 @@ pub struct Rig {
     pub engine: Engine,
     pub harness: Harness,
     pub ecu: Ecu,
+    /// Sits between the ECU and the pins. The ECU has no handle on it.
+    pub safety: Safety,
+    /// Leave the safety core out of the loop (for tests that show what it prevents).
+    pub bypass_safety: bool,
     pub human: Human,
     pub last_in: EcuIn,
     pub last_out: EcuOut,
@@ -39,6 +44,8 @@ impl Rig {
             engine: Engine::new(spec, seed),
             harness: Harness::new(seed, noise),
             ecu: Ecu::new(told),
+            safety: Safety::new(told.rev_ceiling),
+            bypass_safety: false,
             human: Human::default(),
             last_in: EcuIn::QUIET,
             last_out: EcuOut::SILENT,
@@ -51,7 +58,9 @@ impl Rig {
 
     /// One 50 us tick of both sides.
     pub fn tick(&mut self) {
-        let cmd = self.ecu.step(&self.last_in);
+        let asked = self.ecu.step(&self.last_in);
+        self.safety.kick(self.ecu.heartbeat());
+        let cmd = if self.bypass_safety { asked } else { self.safety.gate(&self.last_in, &asked) };
         let to_engine = self.harness.to_engine(&cmd);
         let raw = self.engine.step(&to_engine, &self.human);
         self.last_in = self.harness.to_ecu(&raw);

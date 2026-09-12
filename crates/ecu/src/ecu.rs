@@ -473,6 +473,10 @@ impl Ecu {
     pub fn rpm(&self) -> f32 {
         self.crank.rpm()
     }
+    /// Changes every tick. The safety core opens every output if it stops changing.
+    pub fn heartbeat(&self) -> u32 {
+        self.ticks as u32
+    }
     pub fn wiring(&self) -> &crate::probe::Wiring {
         &self.probe.wiring
     }
