@@ -340,6 +340,13 @@ impl EngineSpec {
         }
     }
 
+    /// Plug every wire into a random pin of its own group: outputs, analogue inputs, digital inputs.
+    pub fn shuffle_wires(&mut self, rng: &mut crate::rng::Rng) {
+        rng.shuffle(&mut self.out_load);
+        rng.shuffle(&mut self.an_src);
+        rng.shuffle(&mut self.din_src);
+    }
+
     pub fn displacement(&self) -> f64 {
         std::f64::consts::PI * 0.25 * self.bore * self.bore * self.stroke * self.n_cyl as f64
     }
