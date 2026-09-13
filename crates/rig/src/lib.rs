@@ -2,7 +2,9 @@
 //! meet through `coldread_wire` frames that pass through `Harness` (delay and noise).
 
 pub mod harness;
+pub mod judge;
 pub use harness::{Harness, Noise};
+pub use judge::{judge, Outcome, Verdict, Wire};
 
 use coldread_ecu::{Ecu, Phase, Told};
 use coldread_safety::Safety;
