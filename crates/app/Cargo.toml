@@ -1,0 +1,17 @@
+[package]
+name = "coldread-app"
+description = "The demo: a local web app served by a small std-only HTTP server. Invent an engine, hide it, crank."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "coldread-app"
+path = "src/main.rs"
+
+[dependencies]
+coldread-wire = { path = "../wire" }
+coldread-ecu = { path = "../ecu" }
+coldread-safety = { path = "../safety" }
+coldread-rig = { path = "../rig" }
+hidden-engine = { path = "../hidden-engine" }
