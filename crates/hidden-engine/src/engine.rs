@@ -903,8 +903,10 @@ impl Engine {
         let fl = if lam >= 0.9 { 1.0 + 2.2 * (lam - 0.9) * (lam - 0.9) } else { 1.0 + 1.5 * (0.9 - lam) * (0.9 - lam) };
         let fr = 1.0 / (1.0 - 2.06 * xr.powf(0.77)).max(0.05);
         let slow = fl * fr;
-        let p_rand = ((slow - 2.2) / 1.4 * 0.5).clamp(0.0, 0.6);
-        if !(0.55..=1.65).contains(&lam) || slow > 3.6 || e_r < 0.003 * slow || u1 < p_rand {
+        // A healthy engine idles on a fifth of residual gas without missing. Misfires begin
+        // when dilution and mixture together have slowed the flame about threefold.
+        let p_rand = ((slow - 3.0) / 1.5 * 0.5).clamp(0.0, 0.6);
+        if !(0.55..=1.65).contains(&lam) || slow > 4.5 || e_r < 0.003 * slow.min(3.0) || u1 < p_rand {
             return;
         }
         let cov_eff = (cov * (1.0 + 2.5 * (slow - 1.0))).min(0.35);
