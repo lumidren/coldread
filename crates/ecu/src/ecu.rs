@@ -222,6 +222,8 @@ pub struct Ecu {
     pub adv_sent: f32,
     pub lam_target: f32,
     pub thr_target: f32,
+    /// Throttle opening that steady idle has been needing.
+    pub thr_idle: f32,
     pub thr_duty: f32,
     thr_int: f32,
     thr_prev: f32,
@@ -265,6 +267,12 @@ pub struct Ecu {
     pub last_decision: Option<Decision>,
     pub last_goal_idle: bool,
     pub idle_rpm: f32,
+    /// Added to the idle speed because the engine stumbled at the lower one.
+    pub idle_raise: f32,
+    /// The idle speed being aimed for right now.
+    pub idle_now: f32,
+    stumbles: u8,
+    smooth_run: u32,
     v_prev_ev: f32,
     t_prev_ev: Micros,
     // Output confirmation by disturbance.
@@ -278,6 +286,7 @@ pub struct Ecu {
     conf_sd: f32,
     conf_x: f32,
     conf_nn: f32,
+    conf_done: u32,
     pub confirmed: bool,
     // What one cylinder's fuel is worth and what friction costs, measured by the fuel-cut tests.
     tq_g: f32,
@@ -398,6 +407,7 @@ impl Ecu {
             adv_sent: -10.0,
             lam_target: 1.0,
             thr_target: 0.04,
+            thr_idle: 0.0,
             thr_duty: 0.0,
             thr_int: 0.0,
             thr_prev: 0.0,
@@ -440,6 +450,10 @@ impl Ecu {
             last_decision: None,
             last_goal_idle: true,
             idle_rpm: 900.0,
+            idle_raise: 0.0,
+            idle_now: 900.0,
+            stumbles: 0,
+            smooth_run: 0,
             v_prev_ev: 0.0,
             t_prev_ev: 0,
             conf_state: Probe2::Idle,
@@ -452,6 +466,7 @@ impl Ecu {
             conf_sd: 0.0,
             conf_x: 0.0,
             conf_nn: 0.0,
+            conf_done: 0,
             confirmed: false,
             tq_g: 0.0,
             tq_f: 0.0,
@@ -666,7 +681,7 @@ impl Ecu {
             let o = w.coil[ci] as usize;
             if inp.out_trip_seq[o] != self.trip_seq[o] {
                 self.trip_seq[o] = inp.out_trip_seq[o];
-                let want = inp.out_trip_us[o] as f32 + 250.0;
+                let want = inp.out_trip_us[o] as f32 + 120.0;
                 self.dwell_us[o] += 0.5 * (want - self.dwell_us[o]);
                 self.dwell_us[o] = self.dwell_us[o].clamp(600.0, pins::COIL_MAX_ON_US as f32);
             }
@@ -807,6 +822,7 @@ impl Ecu {
         self.inj_of = [NONE; MAX_CYL];
         self.mode = ControlMode::Bootstrap;
         self.confirmed = false;
+        self.conf_done = 0;
         self.tq_ready = false;
         self.tq_g = 0.0;
         self.tq_f = 0.0;
@@ -1058,10 +1074,10 @@ impl Ecu {
             let o = self.probe.wiring.coil[ci] as usize;
             if self.jobs[o].mode == OutMode::Drive && (self.jobs[o].off_at as f64) > now + 150.0 {
                 // Follow the angle, but never let that stretch or starve the coil: the dwell
-                // stays within 85 % to 130 % of what was planned.
+                // stays within 85 % to 115 % of what was planned.
                 let on = self.jobs[o].on_at as f64;
                 let d = self.dwell_us[o] as f64;
-                let t = self.crank.time_of(self.armed_x[o]).clamp(on + 0.85 * d, on + 1.3 * d);
+                let t = self.crank.time_of(self.armed_x[o]).clamp(on + 0.85 * d, on + 1.15 * d);
                 if t > now + 60.0 {
                     self.jobs[o].off_at = t as u64;
                 }
@@ -1429,6 +1445,7 @@ impl Ecu {
         let pedal = self.pedal();
         let cold = self.coldness();
         let u = self.thr_pos;
+        let idle_was = self.last_goal_idle;
 
         if self.phase == Phase::Starting {
             self.start_events += 1;
@@ -1632,7 +1649,28 @@ impl Ecu {
             self.fuel_cut = false;
         }
 
-        let idle_rpm = self.idle_rpm + 350.0 * cold;
+        // The idle speed is chosen, not told (D10). A firing that does far less work than its
+        // slot usually does is a stumble. Stumbles raise the idle speed; a long smooth stretch lowers it again.
+        if idle_was && !self.fuel_cut && self.conf_state == Probe2::Idle && self.feat_ok[prev] {
+            let typical = fabsf(self.model.tq.w[1]).max(1.0);
+            if self.tq_ready && w < self.w_avg[prev] - 0.6 * typical {
+                self.stumbles += 1;
+                self.smooth_run = 0;
+                if self.stumbles >= 3 {
+                    self.stumbles = 0;
+                    self.idle_raise = (self.idle_raise + 60.0).min(500.0);
+                }
+            } else {
+                self.smooth_run += 1;
+                if self.smooth_run as usize > 400 * nc {
+                    self.smooth_run = 0;
+                    self.stumbles = 0;
+                    self.idle_raise = (self.idle_raise - 20.0).max(0.0);
+                }
+            }
+        }
+        let idle_rpm = self.idle_rpm + 350.0 * cold + self.idle_raise;
+        self.idle_now = idle_rpm;
         let idle = pedal < 0.03;
         self.last_goal_idle = idle;
 
@@ -1641,13 +1679,24 @@ impl Ecu {
             // Plain loops until the model has something to stand on.
             let err = (idle_rpm - rpm) / idle_rpm;
             if idle {
-                self.thr_target = (self.thr_target + 0.0012 * err.clamp(-1.0, 1.0) + 0.0015 * (self.lp_n - n)).clamp(0.004, 0.25);
+                // Air is slow and spark is fast. The throttle creeps towards the idle speed; spark
+                // does the quick work. Falling well under the target opens the throttle at once.
+                let creep = if err > 0.25 { 0.0025 } else { 0.0005 * err.clamp(-1.0, 1.0) };
+                self.thr_target = (self.thr_target + creep + 0.0015 * (self.lp_n - n)).clamp(0.004, 0.25);
             } else {
                 self.thr_target = (0.02 + 0.9 * pedal).min(1.0);
             }
-            self.adv_base = (8.0 + 6.0 * err.clamp(-1.0, 1.0)).clamp(-5.0, 15.0) - self.knock_retard;
+            if idle {
+                self.adv_base = (10.0 + 30.0 * err.clamp(-0.5, 0.4)).clamp(-5.0, 22.0) - self.knock_retard;
+                self.lam_target = 1.0 - 0.1 * cold;
+            } else {
+                // Driven before the model is ready: the reference timing, held well back, and a
+                // rich mixture at full pedal. Crude, safe, and replaced as soon as the model stands.
+                let load_guess = (map_v / self.model.v_baro).clamp(0.1, 1.0);
+                self.adv_base = (Model::adv_ref(n, load_guess) - 10.0).clamp(0.0, 35.0) - self.knock_retard;
+                self.lam_target = if pedal > 0.9 { 0.9 } else { 1.0 - 0.1 * cold };
+            }
             self.adv_sent = self.adv_base;
-            self.lam_target = 1.0 - 0.1 * cold;
             if self.wb_ok && self.run_events as usize > 8 * nc {
                 let d = (self.lam_meas - self.lam_target).clamp(-0.3, 0.3);
                 self.fuel_per_volt *= 1.0 + 0.008 * d;
@@ -1693,6 +1742,14 @@ impl Ecu {
             let d = self.futures.plan(&self.model, &s, &hold, &goal);
             // No idle needs more than a third of the throttle. Past that the plan is not believed.
             self.thr_target = if pedal > 0.95 { 1.0 } else if idle { d.action.throttle.min(0.33) } else { d.action.throttle };
+            if idle && steady && !self.fuel_cut {
+                self.thr_idle += 0.02 * (self.thr_target - self.thr_idle);
+            }
+            // On the overrun, with fuel cut, do not slam the throttle shut: wait at the opening
+            // that idle needs, so that there is air in the manifold when the fuel comes back.
+            if idle && self.fuel_cut && self.thr_idle > 0.0 {
+                self.thr_target = self.thr_idle;
+            }
             self.adv_base = d.action.adv;
             self.lam_target = d.action.lambda;
             self.adv_sent = (self.adv_base + 1.5 * self.dither_sign).clamp(goal.adv_floor, goal.adv_cap.max(goal.adv_floor));
@@ -1813,6 +1870,7 @@ impl Ecu {
                     let cold_patience = 14 + (20.0 * self.coldness()) as u16;
                     if (clear && self.conf_n >= 2.0) || self.conf_n as u16 >= cold_patience {
                         if clear {
+                            self.conf_done |= 1 << self.conf_idx;
                             if self.conf_idx < n {
                                 // The same test weighs the engine: a firing's work with fuel, minus
                                 // without, is what that fuel is worth; without, alone, is friction.
@@ -1853,6 +1911,10 @@ impl Ecu {
                 self.conf_cnt += 1;
                 if self.conf_cnt as usize >= 4 * n {
                     self.conf_idx += 1;
+                    // Skip tests that already gave a clear answer in an earlier round.
+                    while self.conf_idx < total && self.conf_done & (1 << self.conf_idx) != 0 {
+                        self.conf_idx += 1;
+                    }
                     if self.conf_idx >= total {
                         self.conf_state = Probe2::Idle;
                         self.confirmed = self.inj_of[..n].iter().all(|&o| o != NONE);
@@ -1869,8 +1931,16 @@ impl Ecu {
                             }
                         }
                         if !self.confirmed {
-                            // Something did not answer. Try the whole round again.
+                            // Something did not answer. Go round again for the ones that did not.
                             self.conf_idx = 0;
+                            while self.conf_idx < total && self.conf_done & (1 << self.conf_idx) != 0 {
+                                self.conf_idx += 1;
+                            }
+                            if self.conf_idx >= total {
+                                // Every test answered, yet an injector has no cylinder: two tests named the same slot.
+                                self.conf_done = 0;
+                                self.conf_idx = 0;
+                            }
                             self.next_conf();
                         }
                     } else {
