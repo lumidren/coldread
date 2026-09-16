@@ -1,0 +1,323 @@
+//! Every number in the README comes from a command in this program.
+//!
+//!   coldread-bench level1   [--n 40]  [--threads 2] [--out docs/results]
+//!   coldread-bench level2   [--n 120]
+//!   coldread-bench identify [--n 240]
+//!
+//! Each command writes one JSON line per engine as it finishes (so a long job can be
+//! stopped and resumed: finished engines are not run again), then a summary file.
+//! All engines are simulated. The sealed set is not reachable from these commands.
+
+mod run;
+mod stats;
+
+use coldread_ecu::Phase;
+use coldread_rig::json::{esc, get_bool, get_num, get_str, num, obj};
+use coldread_rig::{judge, Rig};
+use engines_dev::{dev_engine, Level, Options};
+use run::{run, Script};
+use stats::{quantiles, wilson};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+struct Args {
+    cmd: String,
+    n: Option<usize>,
+    threads: usize,
+    out: PathBuf,
+}
+
+fn args() -> Args {
+    let a: Vec<String> = std::env::args().collect();
+    let get = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
+    Args {
+        cmd: a.get(1).cloned().unwrap_or_default(),
+        n: get("--n").and_then(|v| v.parse().ok()),
+        threads: get("--threads").and_then(|v| v.parse().ok()).unwrap_or(2).clamp(1, 4),
+        out: PathBuf::from(get("--out").unwrap_or_else(|| "docs/results".into())),
+    }
+}
+
+/// Run `jobs` on a few threads. `key` names a job; a job whose key is already in the
+/// part file is skipped. Returns every line, old and new, in key order.
+fn pool<J: Send + 'static>(name: &str, out: &Path, threads: usize, jobs: Vec<(String, J)>, work: fn(J) -> String) -> Vec<String> {
+    fs::create_dir_all(out).unwrap();
+    let part = out.join(format!("{name}.jsonl.part"));
+    let done_file = out.join(format!("{name}.jsonl"));
+    let mut have: BTreeMap<String, String> = BTreeMap::new();
+    if let Ok(text) = fs::read_to_string(&part) {
+        for line in text.lines() {
+            if let Some(k) = get_str(line, "key") {
+                have.insert(k, line.to_string());
+            }
+        }
+    }
+    let total = jobs.len();
+    let todo: Vec<(String, J)> = jobs.into_iter().filter(|(k, _)| !have.contains_key(k)).collect();
+    println!("{name}: {} to run, {} already done", todo.len(), total - todo.len());
+    let queue = Arc::new(Mutex::new(todo));
+    let results = Arc::new(Mutex::new(have));
+    let file = Arc::new(Mutex::new(fs::OpenOptions::new().create(true).append(true).open(&part).unwrap()));
+    let mut handles = Vec::new();
+    for _ in 0..threads {
+        let (queue, results, file) = (Arc::clone(&queue), Arc::clone(&results), Arc::clone(&file));
+        handles.push(std::thread::spawn(move || loop {
+            let job = queue.lock().unwrap().pop();
+            let Some((key, j)) = job else { break };
+            let body = work(j);
+            let line = format!("{{\"key\":{},{}", esc(&key), &body[1..]);
+            {
+                let mut f = file.lock().unwrap();
+                writeln!(f, "{line}").unwrap();
+                f.flush().unwrap();
+            }
+            let mut r = results.lock().unwrap();
+            r.insert(key, line);
+            if r.len() % 10 == 0 {
+                println!("  {} done", r.len());
+            }
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let lines: Vec<String> = results.lock().unwrap().values().cloned().collect();
+    fs::write(&done_file, lines.join("\n") + "\n").unwrap();
+    let _ = fs::remove_file(&part);
+    lines
+}
+
+fn f(line: &str, key: &str) -> Option<f64> {
+    get_num(line, key)
+}
+
+/// Summary shared by the start-and-drive commands.
+fn summarise(lines: &[String], command: &str, what: &str) -> String {
+    let n = lines.len();
+    let count = |pred: &dyn Fn(&str) -> bool| lines.iter().filter(|l| pred(l)).count();
+    let outcome = |name: &str| count(&|l: &str| get_str(l, "outcome").as_deref() == Some(name));
+    let (correct, wrong, refused, unfinished) = (outcome("correct"), outcome("wrong"), outcome("refused"), outcome("unfinished"));
+    let sum = |key: &str| lines.iter().filter_map(|l| f(l, key)).sum::<f64>();
+    let vals = |key: &str, pred: &dyn Fn(&str) -> bool| -> Vec<f64> { lines.iter().filter(|l| pred(l)).filter_map(|l| f(l, key)).filter(|x| x.is_finite()).collect() };
+    let any = |_: &str| true;
+    let cold = |l: &str| f(l, "start_c").map_or(false, |c| c < 50.0);
+    let warm = |l: &str| f(l, "start_c").map_or(false, |c| c >= 50.0);
+    let started = count(&|l: &str| f(l, "crank_to_running").is_some());
+    let q = |v: Vec<f64>| {
+        let (lo, med, hi) = quantiles(v.clone());
+        obj(&[("n", num(v.len() as f64)), ("p10", num(lo)), ("median", num(med)), ("p90", num(hi))])
+    };
+    let prop = |k: usize, of: usize| {
+        let (lo, hi) = wilson(k, of);
+        obj(&[("count", num(k as f64)), ("of", num(of as f64)), ("share", num(if of > 0 { k as f64 / of as f64 } else { f64::NAN })), ("ci95_lo", num(lo)), ("ci95_hi", num(hi))])
+    };
+    let (wc, ww, wu) = (sum("wires_correct") as usize, sum("wires_wrong") as usize, sum("wires_unknown") as usize);
+    let burns = sum("burns");
+    let decisions = sum("decisions");
+    let idle_err: Vec<f64> = lines.iter().filter_map(|l| Some((f(l, "idle_rpm")?, f(l, "idle_target")?))).filter(|x| x.0.is_finite()).map(|(r, t)| (r - t).abs()).collect();
+    let within = count(&|l: &str| get_bool(l, "tdc_within") == Some(true));
+    let with_tdc = count(&|l: &str| f(l, "tdc_worst").map_or(false, |e| e != 0.0));
+    let use_share: Vec<f64> = lines.iter().filter_map(|l| Some(f(l, "max_cycles")? / f(l, "budget")?)).filter(|x| x.is_finite()).collect();
+    let wrong_list: Vec<String> = lines
+        .iter()
+        .filter(|l| get_str(l, "outcome").as_deref() == Some("wrong"))
+        .map(|l| obj(&[("label", esc(&get_str(l, "label").unwrap_or_default())), ("seed", num(f(l, "seed").unwrap_or(-1.0)))]))
+        .collect();
+    let mut refusals: BTreeMap<String, usize> = BTreeMap::new();
+    for l in lines.iter().filter(|l| get_str(l, "outcome").as_deref() == Some("refused")) {
+        *refusals.entry(get_str(l, "refusal").unwrap_or_default()).or_default() += 1;
+    }
+    let refusal_json = format!("{{{}}}", refusals.iter().map(|(k, v)| format!("{}:{}", esc(k), v)).collect::<Vec<_>>().join(","));
+    obj(&[
+        ("simulated", "true".into()),
+        ("what", esc(what)),
+        ("command", esc(command)),
+        ("engines", num(n as f64)),
+        ("identified_correct", prop(correct, n)),
+        ("identified_wrong", prop(wrong, n)),
+        ("refused", prop(refused, n)),
+        ("unfinished", prop(unfinished, n)),
+        ("wrong_but_confident", format!("[{}]", wrong_list.join(","))),
+        ("refusal_reasons", refusal_json),
+        ("started", prop(started, n)),
+        ("wires_correct", prop(wc, wc + ww + wu)),
+        ("wires_wrong", prop(ww, wc + ww + wu)),
+        ("wires_unknown", prop(wu, wc + ww + wu)),
+        ("crank_to_first_burn_s", q(vals("crank_to_first_burn", &any))),
+        ("crank_to_running_cold_s", q(vals("crank_to_running", &cold))),
+        ("crank_to_running_warm_s", q(vals("crank_to_running", &warm))),
+        ("key_to_confirmed_s", q(vals("key_to_confirmed", &any))),
+        ("key_to_futures_s", q(vals("key_to_futures", &any))),
+        ("tdc_abs_error_deg", q(lines.iter().filter_map(|l| f(l, "tdc_worst")).filter(|x| *x != 0.0).map(f64::abs).collect())),
+        ("tdc_inside_own_claim", prop(within, with_tdc)),
+        ("idle_abs_error_rpm", q(idle_err)),
+        ("idle_rpm_sd", q(vals("idle_rpm_sd", &any))),
+        ("idle_lambda", q(vals("idle_lambda", &any))),
+        ("part_lambda", q(vals("part_lambda", &any))),
+        ("wot_lambda", q(vals("wot_lambda", &any))),
+        ("wot_adv_deg", q(vals("wot_adv", &any))),
+        ("burns", num(burns)),
+        ("misfires", num(sum("misfires"))),
+        ("misfires_per_1000_burns", num(if burns > 0.0 { 1000.0 * sum("misfires") / burns } else { f64::NAN })),
+        ("knock_events", num(sum("knock_events"))),
+        ("knock_per_1000_burns", num(if burns > 0.0 { 1000.0 * sum("knock_events") / burns } else { f64::NAN })),
+        ("knock_heavy", num(sum("knock_heavy"))),
+        ("backfires", num(sum("backfires"))),
+        ("early_fires", num(sum("early_fires"))),
+        ("reversals", num(sum("reversals"))),
+        ("overrev_ticks", num(sum("overrev_ticks"))),
+        ("coil_over_ticks", num(sum("coil_over_ticks"))),
+        ("probe_sparks", num(sum("probe_sparks"))),
+        ("decisions", num(decisions)),
+        ("missed_deadlines", num(sum("missed"))),
+        ("truncated_share", num(if decisions > 0.0 { sum("truncated") / decisions } else { f64::NAN })),
+        ("budget_use_max", q(use_share)),
+        ("model_rejects", num(sum("model_rejects"))),
+        ("safety_cuts", num(sum("safety_cuts"))),
+        ("engine_seconds", num(sum("engine_s"))),
+    ])
+}
+
+fn start_job(j: (u64, Level, f64, bool)) -> String {
+    let (seed, level, start_c, drive) = j;
+    let spec = dev_engine(seed, Options { level, start_c });
+    run(spec, seed, Script { drive, ..Script::default() }).json()
+}
+
+fn level(a: &Args, name: &str, level: Level, default_n: usize, what: &str) {
+    let n = a.n.unwrap_or(default_n);
+    let mut jobs = Vec::new();
+    for seed in 0..n as u64 {
+        // Half start cold (20 C), half warm (85 C).
+        let start_c = if seed % 2 == 0 { 20.0 } else { 85.0 };
+        jobs.push((format!("{seed:05}"), (seed, level, start_c, true)));
+    }
+    let lines = pool(name, &a.out, a.threads, jobs, start_job);
+    let cmd = format!("cargo run --offline --release -p coldread-bench -- {name} --n {n}");
+    let summary = summarise(&lines, &cmd, what);
+    fs::write(a.out.join(format!("{name}.json")), summary + "\n").unwrap();
+    println!("wrote {}", a.out.join(format!("{name}.json")).display());
+}
+
+/// How well is top dead centre read from the compression rhythm? Wake each development
+/// engine only as far as the end of step 2 and compare with the truth.
+fn identify_job(seed: u64) -> String {
+    let spec = dev_engine(seed, Options { level: Level::Two, start_c: if seed % 2 == 0 { 20.0 } else { 85.0 } });
+    let label = spec.label.clone();
+    let (n_cyl, slots, missing, sym) = (spec.n_cyl, spec.wheel_slots, spec.wheel_missing, spec.symmetric_360());
+    let min_gap = spec.firing_intervals().into_iter().fold(720.0f64, f64::min);
+    let mut rig = Rig::new(spec, seed);
+    let mut crank_s = None;
+    loop {
+        rig.tick();
+        let t = rig.time_s();
+        if crank_s.is_none() {
+            crank_s = rig.crank_started_us.map(|u| u as f64 * 1.0e-6);
+        }
+        if rig.ecu.n_cyl > 0 || rig.ecu.phase == Phase::Refused || t > 20.0 {
+            break;
+        }
+    }
+    let v = judge(&rig);
+    let e = &rig.ecu;
+    let worst = v.tdc_err.iter().fold(0.0f64, |a, b| if b.abs() > a.abs() { *b } else { a });
+    let mean = if v.tdc_err.is_empty() { f64::NAN } else { v.tdc_err.iter().sum::<f64>() / v.tdc_err.len() as f64 };
+    let found = e.found;
+    obj(&[
+        ("seed", num(seed as f64)),
+        ("label", esc(&label)),
+        ("n_cyl", num(n_cyl as f64)),
+        ("wheel", esc(&format!("{slots}-{missing}"))),
+        ("pitch_deg", num(360.0 / slots as f64)),
+        ("min_gap_deg", num(min_gap)),
+        ("symmetric", sym.to_string()),
+        ("refusal", esc(&format!("{:?}", e.refusal))),
+        ("found_cyl", num(e.n_cyl as f64)),
+        ("count_ok", (e.n_cyl == n_cyl).to_string()),
+        ("wheel_ok", v.wheel_ok.to_string()),
+        ("symmetric_seen", e.symmetric.to_string()),
+        ("tdc_worst", num(worst)),
+        ("tdc_mean", num(mean)),
+        ("tdc_sigma", num(e.sigma_tdc as f64)),
+        ("cr_true", num(rig.engine.spec().cr)),
+        ("cr_eff", num(found.map_or(f64::NAN, |f| f.cr_eff as f64))),
+        ("fit", num(found.map_or(f64::NAN, |f| f.fit as f64))),
+        ("by_voltage", found.map_or(false, |f| f.by_voltage).to_string()),
+        ("crank_s", num(rig.time_s() - crank_s.unwrap_or(0.0))),
+    ])
+}
+
+fn identify(a: &Args) {
+    let n = a.n.unwrap_or(240);
+    let jobs: Vec<(String, u64)> = (0..n as u64).map(|s| (format!("{s:05}"), s)).collect();
+    let lines = pool("identify", &a.out, a.threads, jobs, identify_job);
+    // Group by cylinder count.
+    let mut by: BTreeMap<u32, Vec<&String>> = BTreeMap::new();
+    for l in &lines {
+        by.entry(f(l, "n_cyl").unwrap_or(0.0) as u32).or_default().push(l);
+    }
+    let group = |ls: &[&String]| {
+        let ok: Vec<&&String> = ls.iter().filter(|l| f(l, "found_cyl").unwrap_or(0.0) > 0.0).collect();
+        let errs: Vec<f64> = ok.iter().filter_map(|l| f(l, "tdc_worst")).collect();
+        let abs: Vec<f64> = errs.iter().map(|x| x.abs()).collect();
+        let (lo, med, hi) = quantiles(abs.clone());
+        let mean = if errs.is_empty() { f64::NAN } else { errs.iter().sum::<f64>() / errs.len() as f64 };
+        let rms = if errs.is_empty() { f64::NAN } else { (errs.iter().map(|x| x * x).sum::<f64>() / errs.len() as f64).sqrt() };
+        let max = abs.iter().cloned().fold(0.0, f64::max);
+        let inside = ok.iter().filter(|l| f(l, "tdc_worst").unwrap_or(0.0).abs() <= 3.0 * f(l, "tdc_sigma").unwrap_or(0.0)).count();
+        let count_ok = ok.iter().filter(|l| get_bool(l, "count_ok") == Some(true)).count();
+        let sigma = if ok.is_empty() { f64::NAN } else { ok.iter().filter_map(|l| f(l, "tdc_sigma")).sum::<f64>() / ok.len() as f64 };
+        let crank: Vec<f64> = ok.iter().filter_map(|l| f(l, "crank_s")).collect();
+        let (_, crank_med, _) = quantiles(crank);
+        obj(&[
+            ("engines", num(ls.len() as f64)),
+            ("read", num(ok.len() as f64)),
+            ("refused", num((ls.len() - ok.len()) as f64)),
+            ("count_right", num(count_ok as f64)),
+            ("signed_mean_deg", num(mean)),
+            ("rms_deg", num(rms)),
+            ("abs_p10_deg", num(lo)),
+            ("abs_median_deg", num(med)),
+            ("abs_p90_deg", num(hi)),
+            ("abs_max_deg", num(max)),
+            ("claimed_sigma_deg", num(sigma)),
+            ("inside_three_sigma", num(inside as f64)),
+            ("crank_seconds_median", num(crank_med)),
+        ])
+    };
+    let groups = format!("{{{}}}", by.iter().map(|(k, v)| format!("\"{k}\":{}", group(v))).collect::<Vec<_>>().join(","));
+    let all: Vec<&String> = lines.iter().collect();
+    let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+    for l in &lines {
+        let r = get_str(l, "refusal").unwrap_or_default();
+        if r != "None" {
+            *reasons.entry(r).or_default() += 1;
+        }
+    }
+    let summary = obj(&[
+        ("simulated", "true".into()),
+        ("what", esc("Top dead centre and cylinder count read from the compression rhythm while cranking, development engines, levels one to two")),
+        ("command", esc(&format!("cargo run --offline --release -p coldread-bench -- identify --n {n}"))),
+        ("all", group(&all)),
+        ("by_cylinders", groups),
+        ("refusal_reasons", format!("{{{}}}", reasons.iter().map(|(k, v)| format!("{}:{}", esc(k), v)).collect::<Vec<_>>().join(","))),
+    ]);
+    fs::write(a.out.join("identify.json"), summary + "\n").unwrap();
+    println!("wrote {}", a.out.join("identify.json").display());
+}
+
+fn main() {
+    let a = args();
+    match a.cmd.as_str() {
+        "level1" => level(&a, "level1", Level::One, 40, "Level 1: four cylinders, port injection, naturally aspirated, correct wiring. Development engines."),
+        "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
+        "identify" => identify(&a),
+        _ => {
+            eprintln!("usage: coldread-bench level1|level2|identify [--n N] [--threads 2] [--out docs/results]");
+            std::process::exit(2);
+        }
+    }
+}

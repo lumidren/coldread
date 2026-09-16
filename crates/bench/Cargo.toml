@@ -1,0 +1,18 @@
+[package]
+name = "coldread-bench"
+description = "Benches: every number in the README comes from a command in here."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "coldread-bench"
+path = "src/main.rs"
+
+[dependencies]
+coldread-wire = { path = "../wire" }
+coldread-ecu = { path = "../ecu" }
+coldread-safety = { path = "../safety" }
+coldread-rig = { path = "../rig" }
+hidden-engine = { path = "../hidden-engine" }
+engines-dev = { path = "../engines-dev" }

@@ -2,6 +2,7 @@
 //! meet through `coldread_wire` frames that pass through `Harness` (delay and noise).
 
 pub mod harness;
+pub mod json;
 pub mod judge;
 pub use harness::{Harness, Noise};
 pub use judge::{judge, Outcome, Verdict, Wire};

@@ -1,0 +1,363 @@
+//! One bench session: wake an ECU on one hidden engine, let it start and settle, drive
+//! it, and write down what happened. All numbers come from the hidden truth or from
+//! the judge; none are taken on the ECU's word.
+
+use coldread_ecu::ecu::ControlMode;
+use coldread_ecu::Phase;
+use coldread_rig::json::{arr, esc, num, obj};
+use coldread_rig::{judge, Outcome, Rig, Wire};
+use hidden_engine::EngineSpec;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Script {
+    /// Give up waiting for a start this long after the key is turned.
+    pub start_timeout_s: f64,
+    /// Idle this long after the futures engine takes over (or after `settle_cap_s`), then measure.
+    pub settle_cap_s: f64,
+    /// Drive part: in gear, part throttle, full throttle, lift.
+    pub drive: bool,
+}
+
+impl Default for Script {
+    fn default() -> Self {
+        Script { start_timeout_s: 25.0, settle_cap_s: 45.0, drive: true }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Stat {
+    n: f64,
+    sum: f64,
+    sq: f64,
+}
+
+impl Stat {
+    pub fn add(&mut self, x: f64) {
+        self.n += 1.0;
+        self.sum += x;
+        self.sq += x * x;
+    }
+    pub fn mean(&self) -> f64 {
+        if self.n > 0.0 {
+            self.sum / self.n
+        } else {
+            f64::NAN
+        }
+    }
+    pub fn sd(&self) -> f64 {
+        if self.n > 1.0 {
+            ((self.sq / self.n - self.mean() * self.mean()).max(0.0)).sqrt()
+        } else {
+            f64::NAN
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct RunResult {
+    pub seed: u64,
+    pub label: String,
+    pub n_cyl: usize,
+    pub start_c: f64,
+    pub shuffled: bool,
+    pub outcome: Outcome,
+    pub refusal: String,
+    pub what_is_wrong: Vec<String>,
+    pub t_wires: Option<f64>,
+    pub crank_to_first_burn: Option<f64>,
+    pub crank_to_running: Option<f64>,
+    pub key_to_confirmed: Option<f64>,
+    pub key_to_futures: Option<f64>,
+    pub tdc_worst: f64,
+    pub tdc_sigma: f64,
+    pub tdc_within: bool,
+    pub wires: [u32; 3],
+    pub idle_target: f64,
+    pub idle_rpm: f64,
+    pub idle_rpm_sd: f64,
+    pub idle_lambda: f64,
+    pub part_torque: f64,
+    pub part_rpm: f64,
+    pub part_lambda: f64,
+    pub wot_torque: f64,
+    pub wot_rpm: f64,
+    pub wot_lambda: f64,
+    pub wot_adv: f64,
+    pub burns: u64,
+    pub misfires: u64,
+    pub knock_events: u64,
+    pub knock_heavy: u64,
+    pub backfires: u64,
+    pub early_fires: u64,
+    pub reversals: u64,
+    pub overrev_ticks: u64,
+    pub coil_over_ticks: u64,
+    pub probe_sparks: u64,
+    pub decisions: u64,
+    pub truncated: u64,
+    pub missed: u64,
+    pub max_cycles: u32,
+    pub budget: u32,
+    pub model_rejects: u32,
+    pub safety_cuts: u32,
+    pub methods: [bool; 5],
+    pub engine_s: f64,
+}
+
+/// Wake, start, settle, drive.
+pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
+    let label = spec.label.clone();
+    let n_true = spec.n_cyl;
+    let start_c = spec.t_coolant0 - 273.15;
+    let shuffled = spec.out_load[0] != hidden_engine::Load::Injector(0);
+    let disp = spec.displacement();
+    let mut rig = Rig::new(spec, seed);
+    let dt = 50.0e-6;
+    let mut t_wires = None;
+    let mut first_burn = None;
+    let mut running = None;
+    let mut confirmed = None;
+    let mut futures = None;
+
+    // Phase A: wake and start.
+    loop {
+        rig.tick();
+        let t = rig.time_s();
+        let e = &rig.ecu;
+        if t_wires.is_none() && e.phase != Phase::Electrical {
+            t_wires = Some(t);
+        }
+        if let Some(c0) = rig.crank_started_us {
+            let since = t - c0 as f64 * 1.0e-6;
+            if first_burn.is_none() && rig.engine.truth().counters.burns > 0 {
+                first_burn = Some(since);
+            }
+            if running.is_none() && e.phase == Phase::Running {
+                running = Some(since);
+            }
+        }
+        if confirmed.is_none() && e.confirmed {
+            confirmed = Some(t);
+        }
+        if futures.is_none() && e.mode == ControlMode::Futures {
+            futures = Some(t);
+        }
+        let started = running.is_some();
+        if e.phase == Phase::Refused {
+            break;
+        }
+        if !started && t > script.start_timeout_s + 4.0 {
+            break;
+        }
+        if started && e.phase == Phase::Stopped {
+            break;
+        }
+        if futures.map_or(false, |tf| t > tf + 6.0) || t > script.settle_cap_s {
+            break;
+        }
+    }
+
+    let mut idle = Stat::default();
+    let mut idle_lam = Stat::default();
+    let mut part = [Stat::default(), Stat::default(), Stat::default()];
+    let mut wot = [Stat::default(), Stat::default(), Stat::default(), Stat::default()];
+    let alive = |rig: &Rig| rig.ecu.phase == Phase::Running;
+    let span = |rig: &mut Rig, secs: f64, mut each: Option<&mut dyn FnMut(&Rig, f64)>, gear: bool, confirmed: &mut Option<f64>, futures: &mut Option<f64>| {
+        let n = (secs / dt) as u64;
+        for k in 0..n {
+            if gear {
+                let w = rig.engine.rpm() * std::f64::consts::PI / 30.0;
+                rig.human.load_torque = 4.0e-4 * disp / 0.002 * w * w;
+                rig.human.load_inertia = 0.3 * disp / 0.002;
+            } else {
+                rig.human.load_torque = 0.0;
+                rig.human.load_inertia = 0.0;
+            }
+            rig.tick();
+            if confirmed.is_none() && rig.ecu.confirmed {
+                *confirmed = Some(rig.time_s());
+            }
+            if futures.is_none() && rig.ecu.mode == ControlMode::Futures {
+                *futures = Some(rig.time_s());
+            }
+            if k % 200 == 0 {
+                if let Some(f) = each.as_deref_mut() {
+                    f(rig, k as f64 * dt);
+                }
+            }
+        }
+    };
+
+    // What the ECU was aiming for while idling (it chooses its own idle speed).
+    let idle_goal = rig.ecu.idle_now as f64;
+    if alive(&rig) {
+        // Idle quality over five seconds.
+        span(&mut rig, 5.0, Some(&mut |r: &Rig, _| {
+            let t = r.engine.truth();
+            idle.add(t.rpm);
+            idle_lam.add(t.lambda_exh);
+        }), false, &mut confirmed, &mut futures);
+    }
+    if script.drive && alive(&rig) {
+        rig.human.pedal = 0.3;
+        span(&mut rig, 8.0, Some(&mut |r: &Rig, at| {
+            if at > 5.0 {
+                let t = r.engine.truth();
+                part[0].add(t.torque_ind - t.torque_fric);
+                part[1].add(t.rpm);
+                part[2].add(t.lambda_exh);
+            }
+        }), true, &mut confirmed, &mut futures);
+        rig.human.pedal = 1.0;
+        span(&mut rig, 7.0, Some(&mut |r: &Rig, at| {
+            if at > 4.5 {
+                let t = r.engine.truth();
+                wot[0].add(t.torque_ind - t.torque_fric);
+                wot[1].add(t.rpm);
+                wot[2].add(t.lambda_exh);
+                wot[3].add(r.ecu.adv_sent as f64);
+            }
+        }), true, &mut confirmed, &mut futures);
+        rig.human.pedal = 0.0;
+        span(&mut rig, 6.0, None, true, &mut confirmed, &mut futures);
+        span(&mut rig, 3.0, None, false, &mut confirmed, &mut futures);
+    }
+
+    let v = judge(&rig);
+    let mut wires = [0u32; 3];
+    for w in v.out.iter().chain(v.an.iter()).chain(v.din.iter()) {
+        match w {
+            Wire::Correct => wires[0] += 1,
+            Wire::Wrong => wires[1] += 1,
+            Wire::Unknown => wires[2] += 1,
+        }
+    }
+    let t = rig.engine.truth();
+    let c = t.counters;
+    let st = rig.ecu.futures.stats;
+    let m = rig.ecu.methods;
+    let tr = rig.safety.trips;
+    let worst = v.tdc_err.iter().fold(0.0f64, |a, b| if b.abs() > a.abs() { *b } else { a });
+    RunResult {
+        seed,
+        label,
+        n_cyl: n_true,
+        start_c,
+        shuffled,
+        outcome: v.outcome,
+        refusal: format!("{:?}", rig.ecu.refusal),
+        what_is_wrong: v.what_is_wrong.clone(),
+        t_wires,
+        crank_to_first_burn: first_burn,
+        crank_to_running: running,
+        key_to_confirmed: confirmed,
+        key_to_futures: futures,
+        tdc_worst: worst,
+        tdc_sigma: v.tdc_sigma,
+        tdc_within: v.tdc_within_claim,
+        wires,
+        idle_target: idle_goal,
+        idle_rpm: idle.mean(),
+        idle_rpm_sd: idle.sd(),
+        idle_lambda: idle_lam.mean(),
+        part_torque: part[0].mean(),
+        part_rpm: part[1].mean(),
+        part_lambda: part[2].mean(),
+        wot_torque: wot[0].mean(),
+        wot_rpm: wot[1].mean(),
+        wot_lambda: wot[2].mean(),
+        wot_adv: wot[3].mean(),
+        burns: c.burns,
+        misfires: c.misfires,
+        knock_events: c.knock_events,
+        knock_heavy: c.knock_heavy,
+        backfires: c.backfires,
+        early_fires: c.early_fires,
+        reversals: c.reversals,
+        overrev_ticks: c.overrev_ticks,
+        coil_over_ticks: c.coil_over_ticks,
+        probe_sparks: c.probe_sparks,
+        decisions: st.decisions,
+        truncated: st.truncated,
+        missed: st.fallbacks,
+        max_cycles: st.max_cycles,
+        budget: rig.ecu.futures.budget_cycles,
+        model_rejects: rig.ecu.model_rejects,
+        safety_cuts: tr.held_cuts + tr.coil_on_time + tr.injector_on_time + tr.rev_limit + tr.watchdog + tr.crank_lost + tr.overheat + tr.knock,
+        methods: [m.crank_rhythm, m.cam, m.map_pulses, m.spark_gap, m.test_fire],
+        engine_s: rig.time_s(),
+    }
+}
+
+fn opt(x: Option<f64>) -> String {
+    x.map_or("null".into(), num)
+}
+
+pub fn outcome_name(o: Outcome) -> &'static str {
+    match o {
+        Outcome::Correct => "correct",
+        Outcome::Wrong => "wrong",
+        Outcome::Refused => "refused",
+        Outcome::Unfinished => "unfinished",
+    }
+}
+
+impl RunResult {
+    pub fn json(&self) -> String {
+        obj(&[
+            ("seed", num(self.seed as f64)),
+            ("label", esc(&self.label)),
+            ("n_cyl", num(self.n_cyl as f64)),
+            ("start_c", num(self.start_c)),
+            ("shuffled", self.shuffled.to_string()),
+            ("outcome", esc(outcome_name(self.outcome))),
+            ("refusal", esc(&self.refusal)),
+            ("what_is_wrong", arr(&self.what_is_wrong, |s| esc(s))),
+            ("t_wires", opt(self.t_wires)),
+            ("crank_to_first_burn", opt(self.crank_to_first_burn)),
+            ("crank_to_running", opt(self.crank_to_running)),
+            ("key_to_confirmed", opt(self.key_to_confirmed)),
+            ("key_to_futures", opt(self.key_to_futures)),
+            ("tdc_worst", num(self.tdc_worst)),
+            ("tdc_sigma", num(self.tdc_sigma)),
+            ("tdc_within", self.tdc_within.to_string()),
+            ("wires_correct", num(self.wires[0] as f64)),
+            ("wires_wrong", num(self.wires[1] as f64)),
+            ("wires_unknown", num(self.wires[2] as f64)),
+            ("idle_target", num(self.idle_target)),
+            ("idle_rpm", num(self.idle_rpm)),
+            ("idle_rpm_sd", num(self.idle_rpm_sd)),
+            ("idle_lambda", num(self.idle_lambda)),
+            ("part_torque", num(self.part_torque)),
+            ("part_rpm", num(self.part_rpm)),
+            ("part_lambda", num(self.part_lambda)),
+            ("wot_torque", num(self.wot_torque)),
+            ("wot_rpm", num(self.wot_rpm)),
+            ("wot_lambda", num(self.wot_lambda)),
+            ("wot_adv", num(self.wot_adv)),
+            ("burns", num(self.burns as f64)),
+            ("misfires", num(self.misfires as f64)),
+            ("knock_events", num(self.knock_events as f64)),
+            ("knock_heavy", num(self.knock_heavy as f64)),
+            ("backfires", num(self.backfires as f64)),
+            ("early_fires", num(self.early_fires as f64)),
+            ("reversals", num(self.reversals as f64)),
+            ("overrev_ticks", num(self.overrev_ticks as f64)),
+            ("coil_over_ticks", num(self.coil_over_ticks as f64)),
+            ("probe_sparks", num(self.probe_sparks as f64)),
+            ("decisions", num(self.decisions as f64)),
+            ("truncated", num(self.truncated as f64)),
+            ("missed", num(self.missed as f64)),
+            ("max_cycles", num(self.max_cycles as f64)),
+            ("budget", num(self.budget as f64)),
+            ("model_rejects", num(self.model_rejects as f64)),
+            ("safety_cuts", num(self.safety_cuts as f64)),
+            ("m360_crank", self.methods[0].to_string()),
+            ("m360_cam", self.methods[1].to_string()),
+            ("m360_map", self.methods[2].to_string()),
+            ("m360_spark", self.methods[3].to_string()),
+            ("m360_fire", self.methods[4].to_string()),
+            ("engine_s", num(self.engine_s)),
+        ])
+    }
+}

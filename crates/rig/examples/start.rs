@@ -11,7 +11,19 @@ fn main() {
     let secs: f64 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(20.0);
     let pedal_at: f64 = a.get(4).and_then(|s| s.parse().ok()).unwrap_or(1.0e9);
     let load_k: f64 = a.get(5).and_then(|s| s.parse().ok()).unwrap_or(4.0e-4);
-    let spec = EngineSpec::plain(layout, cc);
+    // "dev" as the layout picks development engine number <cc> instead: start dev 5 30 1e9 4e-4 2 85
+    let spec = if layout == "dev" {
+        let level = match a.get(6).map(|s| s.as_str()) {
+            Some("1") => engines_dev::Level::One,
+            Some("3") => engines_dev::Level::Three,
+            _ => engines_dev::Level::Two,
+        };
+        let start_c: f64 = a.get(7).and_then(|s| s.parse().ok()).unwrap_or(20.0);
+        engines_dev::dev_engine(cc as u64, engines_dev::Options { level, start_c })
+    } else {
+        EngineSpec::plain(layout, cc)
+    };
+    println!("engine: {}  wheel {}-{} cam {:?} cr {:.1} start {:.0} C", spec.label, spec.wheel_slots, spec.wheel_missing, spec.cam.is_some(), spec.cr, spec.t_coolant0 - 273.15);
     let mut rig = Rig::new(spec, 1);
     let mut last_phase = Phase::Electrical;
     let t0 = std::time::Instant::now();

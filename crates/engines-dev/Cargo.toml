@@ -1,0 +1,9 @@
+[package]
+name = "engines-dev"
+description = "Development engines: the population COLDREAD was developed against. Not the sealed set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hidden-engine = { path = "../hidden-engine" }

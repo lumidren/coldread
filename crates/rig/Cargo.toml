@@ -10,3 +10,6 @@ coldread-wire = { path = "../wire" }
 coldread-ecu = { path = "../ecu" }
 coldread-safety = { path = "../safety" }
 hidden-engine = { path = "../hidden-engine" }
+
+[dev-dependencies]
+engines-dev = { path = "../engines-dev" }
