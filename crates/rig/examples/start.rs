@@ -54,6 +54,10 @@ fn main() {
                     let f = e.found.unwrap();
                     println!("    wheel {}-{}  cylinders {}  tdc {:?}  sigma {:.2}  symmetric {}  cr_eff {:.1} fit {:.3}", e.crank.slots, e.crank.missing, f.n, &f.tdc[..f.n as usize], f.sigma_deg, f.symmetric, f.cr_eff, f.fit);
                     println!("    map pin {} (conf {:.2})  late {:.1} deg", e.map_pin, e.role_conf_map, e.late_deg);
+                    let (b, pins) = e.cranking_ratios();
+                    println!("    battery while cranking: mean x{:.3} swing {:.3}; pins {:?}", b.0, b.1, pins.iter().map(|p| format!("{:.3}/{:.3}", p.0, p.1)).collect::<Vec<_>>());
+                    println!("    roles now: {:?}", e.wiring().an.iter().map(|p| format!("{:?}/{:?}", p.class, p.role)).collect::<Vec<_>>());
+                    println!("    truth an_src: {:?}", rig.engine.spec().an_src);
                 }
                 Phase::FirstFire => println!("    coil_of {:?} conf {:?} methods {:?}", &e.coil_of[..e.n_cyl], &e.coil_conf[..e.n_cyl], e.methods),
                 Phase::Starting => println!("    inj_of {:?}  pw {:.0} us", &e.inj_of[..e.n_cyl], e.pw_us),
@@ -99,6 +103,11 @@ fn main() {
     let (vv, nn) = (rig.ecu.an_f[rig.ecu.map_pin.min(11) as usize], rig.ecu.rpm() / 1000.0);
     println!("       at V={:.3} n={:.2}: model air {:.1} mg, wot {:.1} mg, v_zero {:.2}, mbt {:.1}", vv, nn, m.air_mg(vv, nn), m.air_wot(nn), m.v_zero(nn), m.mbt_adv(nn, m.air_mg(vv, nn) / m.air_wot(nn)));
     println!("truth: air/cyl {:.1} mg  torque_ind {:.1} Nm fric {:.1} Nm  residual {:.2}", t.cyl[0].air_kg * 1e6, t.torque_ind, t.torque_fric, t.cyl[0].residual);
+    let v = coldread_rig::judge(&rig);
+    println!("judge: {:?} tdc_err {:?} cyl_of_slot {:?} coil_ok {:?} inj_ok {:?}", v.outcome, v.tdc_err.iter().map(|e| (e * 10.0).round() / 10.0).collect::<Vec<_>>(), v.cyl_of_slot, v.coil_ok, v.inj_ok);
+    println!("       wrong: {:?}", v.what_is_wrong);
+    println!("       truth out_load: {:?}", rig.engine.spec().out_load);
+    println!("       truth tdc: {:?}", &rig.engine.spec().tdc[..rig.engine.spec().n_cyl]);
     println!("counters: {:?}", t.counters);
     println!("inj_of {:?} coil_of {:?}", &rig.ecu.inj_of[..rig.ecu.n_cyl.max(1)], &rig.ecu.coil_of[..rig.ecu.n_cyl.max(1)]);
     println!("{secs} s of engine time in {:.2} s", t0.elapsed().as_secs_f64());

@@ -214,10 +214,19 @@ impl Crank {
                 // Only plain teeth are judged: across the gap the speed can bend too much.
                 if self.ps[2] > 0.0 && self.spans == [1, 1, 1] {
                     let r = self.ps[1] / (0.5 * (self.ps[0] + self.ps[2]));
-                    if !(0.6..=1.62).contains(&r) {
+                    // Loose: a small engine catching on one cylinder really does change speed this fast.
+                    if !(0.45..=2.2).contains(&r) {
                         self.sync_err += 2;
                     } else if self.sync_err > 0 {
                         self.sync_err -= 1;
+                    }
+                }
+                // Once a turn: is the gap where it should be? If a tooth was dropped or added, the
+                // period expected to be the long one is an ordinary one, and this catches it.
+                if span > 1 && self.ps[1] > 0.0 {
+                    let q = per_slot / self.ps[1];
+                    if !(0.5..=2.0).contains(&q) {
+                        self.sync_err += 2;
                     }
                 }
                 self.us_per_slot = per_slot;

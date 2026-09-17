@@ -10,8 +10,6 @@ use hidden_engine::EngineSpec;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Script {
-    /// Give up waiting for a start this long after the key is turned.
-    pub start_timeout_s: f64,
     /// Idle this long after the futures engine takes over (or after `settle_cap_s`), then measure.
     pub settle_cap_s: f64,
     /// Drive part: in gear, part throttle, full throttle, lift.
@@ -20,7 +18,7 @@ pub struct Script {
 
 impl Default for Script {
     fn default() -> Self {
-        Script { start_timeout_s: 25.0, settle_cap_s: 45.0, drive: true }
+        Script { settle_cap_s: 60.0, drive: true }
     }
 }
 
@@ -66,6 +64,7 @@ pub struct RunResult {
     pub t_wires: Option<f64>,
     pub crank_to_first_burn: Option<f64>,
     pub crank_to_running: Option<f64>,
+    pub crank_attempts: u32,
     pub key_to_confirmed: Option<f64>,
     pub key_to_futures: Option<f64>,
     pub tdc_worst: f64,
@@ -111,6 +110,10 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let start_c = spec.t_coolant0 - 273.15;
     let shuffled = spec.out_load[0] != hidden_engine::Load::Injector(0);
     let disp = spec.displacement();
+    // A load that grows with speed squared, sized so that about 85 N m per litre balances
+    // at 70 % of the rev ceiling. Full throttle then settles in the middle of the range.
+    let w_bal = 0.7 * spec.rev_ceiling * std::f64::consts::PI / 30.0;
+    let load_k = 85.0 * disp * 1000.0 / (w_bal * w_bal);
     let mut rig = Rig::new(spec, seed);
     let dt = 50.0e-6;
     let mut t_wires = None;
@@ -142,14 +145,11 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         if futures.is_none() && e.mode == ControlMode::Futures {
             futures = Some(t);
         }
-        let started = running.is_some();
         if e.phase == Phase::Refused {
             break;
         }
-        if !started && t > script.start_timeout_s + 4.0 {
-            break;
-        }
-        if started && e.phase == Phase::Stopped {
+        // Died and the person has turned the key three times: give up.
+        if e.phase == Phase::Stopped && !rig.human.cranking && rig.crank_attempts >= 3 && rig.engine.rpm() < 20.0 {
             break;
         }
         if futures.map_or(false, |tf| t > tf + 6.0) || t > script.settle_cap_s {
@@ -167,7 +167,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         for k in 0..n {
             if gear {
                 let w = rig.engine.rpm() * std::f64::consts::PI / 30.0;
-                rig.human.load_torque = 4.0e-4 * disp / 0.002 * w * w;
+                rig.human.load_torque = load_k * w * w;
                 rig.human.load_inertia = 0.3 * disp / 0.002;
             } else {
                 rig.human.load_torque = 0.0;
@@ -250,6 +250,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         t_wires,
         crank_to_first_burn: first_burn,
         crank_to_running: running,
+        crank_attempts: rig.crank_attempts,
         key_to_confirmed: confirmed,
         key_to_futures: futures,
         tdc_worst: worst,
@@ -316,6 +317,7 @@ impl RunResult {
             ("t_wires", opt(self.t_wires)),
             ("crank_to_first_burn", opt(self.crank_to_first_burn)),
             ("crank_to_running", opt(self.crank_to_running)),
+            ("crank_attempts", num(self.crank_attempts as f64)),
             ("key_to_confirmed", opt(self.key_to_confirmed)),
             ("key_to_futures", opt(self.key_to_futures)),
             ("tdc_worst", num(self.tdc_worst)),

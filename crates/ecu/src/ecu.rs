@@ -149,11 +149,13 @@ pub struct Ecu {
     crank_max: [f32; N_AN],
     crank_n: f32,
     crank_vb: f32,
+    crank_vb_min: f32,
+    crank_vb_max: f32,
     // Roles.
     pub map_pin: u8,
     pub tps_pin: [u8; 2],
-    pub pedal_pin: [u8; 2],
-    ped_span: [f32; 2],
+    pub pedal_pin: [u8; 4],
+    ped_span: [f32; 4],
     ped_ratio: f32,
     pub temp_pin: [u8; 2],
     pub cam_din: u8,
@@ -218,6 +220,7 @@ pub struct Ecu {
     pub pw_us: f32,
     /// Fuel per cylinder per volt of manifold pressure, mg/V. The one-number air model used until the real one has data.
     pub fuel_per_volt: f32,
+    fpv_start: f32,
     pub adv_base: f32,
     pub adv_sent: f32,
     pub lam_target: f32,
@@ -343,10 +346,12 @@ impl Ecu {
             crank_max: [0.0; N_AN],
             crank_n: 0.0,
             crank_vb: 0.0,
+            crank_vb_min: 99.0,
+            crank_vb_max: 0.0,
             map_pin: NONE,
             tps_pin: [NONE; 2],
-            pedal_pin: [NONE; 2],
-            ped_span: [3.5, 0.0],
+            pedal_pin: [NONE; 4],
+            ped_span: [0.0; 4],
             ped_ratio: 0.0,
             temp_pin: [NONE; 2],
             cam_din: NONE,
@@ -403,6 +408,7 @@ impl Ecu {
             late_deg: 10.0,
             pw_us: 0.0,
             fuel_per_volt: 0.0,
+            fpv_start: 0.0,
             adv_base: -10.0,
             adv_sent: -10.0,
             lam_target: 1.0,
@@ -488,6 +494,17 @@ impl Ecu {
     pub fn rpm(&self) -> f32 {
         self.crank.rpm()
     }
+    /// How each analogue pin moved against the battery during the last cranking, for diagnosis:
+    /// (battery mean ratio, battery swing), then per pin (mean ratio, swing).
+    pub fn cranking_ratios(&self) -> ((f32, f32), [(f32, f32); N_AN]) {
+        let n = self.crank_n.max(1.0);
+        let mut out = [(0.0, 0.0); N_AN];
+        for a in 0..N_AN {
+            let rest = self.probe.wiring.an[a].v_rest.max(1.0e-3);
+            out[a] = (self.crank_sum[a] / n / rest, (self.crank_max[a] - self.crank_min[a]) / rest);
+        }
+        (((self.crank_vb / n) / self.vb_rest.max(1.0), (self.crank_vb_max - self.crank_vb_min) / self.vb_rest.max(1.0)), out)
+    }
     /// Changes every tick. The safety core opens every output if it stops changing.
     pub fn heartbeat(&self) -> u32 {
         self.ticks as u32
@@ -503,12 +520,14 @@ impl Ecu {
     }
     /// Driver demand, 0 to 1, from whatever inputs behave like a pedal.
     ///
-    /// Full travel is not knowable until the pedal has been floored once: until then a span of
-    /// 3.5 V is assumed for the track that moves most. A second track is checked against the
-    /// first through the ratio of their movements; if they stop agreeing, the lower demand wins.
+    /// Candidates are the potentiometer-like inputs that did not follow the throttle and do not
+    /// follow the battery. The one that has moved most is the main track. Full travel is not
+    /// knowable until the pedal has been floored once: until then 3.5 V of travel is assumed.
+    /// A second track is checked against the main one through the ratio of their movements;
+    /// if they stop agreeing, the lower demand wins.
     pub fn pedal(&self) -> f32 {
-        let mut d = [0.0f32; 2];
-        let mut alive = [false; 2];
+        let mut d = [0.0f32; 4];
+        let mut alive = [false; 4];
         for (k, &p) in self.pedal_pin.iter().enumerate() {
             if p == NONE {
                 continue;
@@ -520,31 +539,43 @@ impl Ecu {
             d[k] = (v - self.probe.wiring.an[p as usize].lo).max(0.0);
             alive[k] = true;
         }
-        let main = if self.ped_span[1] > self.ped_span[0] { 1 } else { 0 };
-        let other = 1 - main;
-        let frac = |k: usize| (d[k] / self.ped_span[k].max(0.5)).clamp(0.0, 1.0);
-        match (alive[main], alive[other]) {
+        let (main, other) = self.pedal_tracks();
+        let span = self.ped_span[main].max(3.5);
+        let from_main = (d[main] / span).clamp(0.0, 1.0);
+        let from_other = if self.ped_ratio > 0.0 { (d[other] / (self.ped_ratio * span).max(0.3)).clamp(0.0, 1.0) } else { 0.0 };
+        match (alive[main], other != main && alive[other] && self.ped_ratio > 0.0) {
             (true, true) => {
-                let f = frac(main);
-                if self.ped_ratio > 0.0 && fabsf(d[other] - self.ped_ratio * d[main]) > 0.3 {
-                    f.min((d[other] / (self.ped_ratio * self.ped_span[main]).max(0.3)).clamp(0.0, 1.0))
+                if fabsf(d[other] - self.ped_ratio * d[main]) > 0.3 {
+                    from_main.min(from_other)
                 } else {
-                    f
+                    from_main
                 }
             }
-            (true, false) => frac(main),
-            (false, true) => {
-                if self.ped_ratio > 0.0 {
-                    (d[other] / (self.ped_ratio * self.ped_span[main]).max(0.3)).clamp(0.0, 1.0)
-                } else {
-                    frac(other)
-                }
-            }
+            (true, false) => from_main,
+            (false, true) => from_other,
             (false, false) => 0.0,
         }
     }
+    /// The track that has moved most, and the one that has moved second most.
+    fn pedal_tracks(&self) -> (usize, usize) {
+        let mut main = 0;
+        for k in 1..4 {
+            if self.ped_span[k] > self.ped_span[main] {
+                main = k;
+            }
+        }
+        let mut other = main;
+        let mut best = 0.0;
+        for k in 0..4 {
+            if k != main && self.ped_span[k] > best {
+                best = self.ped_span[k];
+                other = k;
+            }
+        }
+        (main, other)
+    }
     fn pedal_learn(&mut self) {
-        let mut d = [0.0f32; 2];
+        let mut d = [0.0f32; 4];
         for (k, &p) in self.pedal_pin.iter().enumerate() {
             if p != NONE {
                 let v = self.an_s[p as usize];
@@ -556,9 +587,9 @@ impl Ecu {
                 }
             }
         }
-        let main = if self.ped_span[1] > self.ped_span[0] { 1 } else { 0 };
-        if d[main] > 0.4 && d[1 - main] > 0.05 {
-            let r = d[1 - main] / d[main];
+        let (main, other) = self.pedal_tracks();
+        if other != main && d[main] > 0.4 && d[other] > 0.05 {
+            let r = d[other] / d[main];
             self.ped_ratio = if self.ped_ratio == 0.0 { r } else { self.ped_ratio + 0.01 * (r - self.ped_ratio) };
         }
     }
@@ -700,7 +731,11 @@ impl Ecu {
 
         match self.phase {
             Phase::WaitCrank | Phase::Stopped => {
-                self.vb_rest += (inp.vbatt - self.vb_rest) * 0.001;
+                // Follow the resting battery, but not into the dip the starter makes before the
+                // crank sensor has seen its first tooth.
+                if fabsf(inp.vbatt - self.vb_rest) < 0.25 {
+                    self.vb_rest += (inp.vbatt - self.vb_rest) * 0.001;
+                }
                 if self.crank.state != CrankState::Still {
                     self.begin_turning();
                 }
@@ -771,7 +806,7 @@ impl Ecu {
                     p.conf = 0.5;
                     p.lo = p.v_rest;
                     p.hi = p.v_rest + 3.0;
-                    if np < 2 {
+                    if np < 4 {
                         self.pedal_pin[np] = a as u8;
                         np += 1;
                     }
@@ -814,6 +849,8 @@ impl Ecu {
         self.crank_max = [0.0; N_AN];
         self.crank_n = 0.0;
         self.crank_vb = 0.0;
+        self.crank_vb_min = 99.0;
+        self.crank_vb_max = 0.0;
         self.cam_edges = [0; N_DIN];
         self.cam_sx = [0.0; N_DIN];
         self.cam_sy = [0.0; N_DIN];
@@ -861,6 +898,8 @@ impl Ecu {
                 self.crank_max[a] = self.crank_max[a].max(self.an_f[a]);
             }
             self.crank_vb += self.vb_f;
+            self.crank_vb_min = self.crank_vb_min.min(self.vb_f);
+            self.crank_vb_max = self.crank_vb_max.max(self.vb_f);
             self.crank_n += 1.0;
         }
         let cyc = self.rhythm.cycles;
@@ -901,6 +940,19 @@ impl Ecu {
         let mut best = (0.0f32, NONE);
         let mut second = 0.0f32;
         let ratio_vb = (self.crank_vb / self.crank_n.max(1.0)) / self.vb_rest.max(1.0);
+        // The battery ripples with every compression while the starter works. A pin whose mean and
+        // whose ripple both keep the battery's proportions is a wire to the battery, not a sensor.
+        let swing_vb = (self.crank_vb_max - self.crank_vb_min) / self.vb_rest.max(1.0);
+        let mut follows_batt = [false; N_AN];
+        for a in 0..N_AN {
+            let pin = &self.probe.wiring.an[a];
+            if pin.v_rest < 0.5 {
+                continue;
+            }
+            let mean = self.crank_sum[a] / self.crank_n.max(1.0);
+            let swing = (self.crank_max[a] - self.crank_min[a]) / pin.v_rest;
+            follows_batt[a] = swing_vb > 0.01 && fabsf(mean / pin.v_rest - ratio_vb) < 0.02 && fabsf(swing - swing_vb) < 0.35 * swing_vb;
+        }
         for a in 0..N_AN {
             let pin = &self.probe.wiring.an[a];
             if pin.role != AnRole::Unknown && pin.role != AnRole::Pedal {
@@ -908,8 +960,7 @@ impl Ecu {
             }
             let mean = self.crank_sum[a] / self.crank_n.max(1.0);
             let drop = pin.v_rest - mean;
-            // A pin that simply follows the battery is not a sensor of the engine.
-            let follows = fabsf(mean / pin.v_rest.max(0.05) - ratio_vb) < 0.02 && ratio_vb < 0.97;
+            let follows = follows_batt[a];
             if follows {
                 continue;
             }
@@ -924,7 +975,7 @@ impl Ecu {
         for a in 0..N_AN {
             let mean = self.crank_sum[a] / self.crank_n.max(1.0);
             let pin = &mut wm.an[a];
-            let follows = fabsf(mean / pin.v_rest.max(0.05) - ratio_vb) < 0.02 && ratio_vb < 0.97 && pin.v_rest > 0.5;
+            let follows = follows_batt[a];
             if follows && matches!(pin.role, AnRole::Unknown | AnRole::Pedal) && matches!(pin.class, AnClass::Pot | AnClass::Active) {
                 pin.role = AnRole::Battery;
                 pin.conf = 0.9;
@@ -938,12 +989,16 @@ impl Ecu {
                 pin.conf = 0.8;
             }
         }
-        if best.1 == NONE || best.0 < 0.12 {
+        if self.map_pin != NONE && wm.an[self.map_pin as usize].role == AnRole::Map {
+            // Already found on an earlier cranking in this key cycle. Wires do not move by themselves.
+            best = (1.0, self.map_pin);
+        } else if best.1 == NONE || best.0 < 0.12 {
             self.found = Some(f);
             return self.refuse(Refusal::NoMap);
+        } else {
+            self.role_conf_map = (1.0 - second / best.0).clamp(0.0, 1.0) * ((best.0 - 0.12) / 0.2).clamp(0.3, 1.0);
         }
         self.map_pin = best.1;
-        self.role_conf_map = (1.0 - second / best.0).clamp(0.0, 1.0) * ((best.0 - 0.12) / 0.2).clamp(0.3, 1.0);
         {
             let pin = &mut wm.an[best.1 as usize];
             pin.role = AnRole::Map;
@@ -990,7 +1045,7 @@ impl Ecu {
         let k = air_cap / v_baro;
         self.model.air.set_prior([0.6 * k, 0.0, 0.0, 0.0], [sq(0.5 * k), sq(0.06 * k), sq(0.15 * air_cap), sq(0.05 * air_cap)]);
         self.model.kappa = v_baro / (n as f32 * air_cap);
-        self.idle_rpm = (2400.0 / powf(n as f32, 0.7)).clamp(750.0, 1600.0);
+        self.idle_rpm = (2400.0 / powf(n as f32, 0.7)).clamp(800.0, 1600.0);
         self.phase = Phase::Phasing;
     }
 
@@ -1125,13 +1180,15 @@ impl Ecu {
                 continue;
             }
             let x_tdc = self.fire_cycle[s] as f64 * self.cyc_len + self.slot_x[s];
-            if pos > x_tdc + 0.5 {
-                self.fire_cycle[s] += 1;
-                continue;
-            }
             let adv = self.adv_for(s);
             let x_sp = x_tdc - adv as f64 / pitch;
             let t_sp = self.crank.time_of(x_sp);
+            // Only a spark whose own moment has gone by is given up. (A spark placed after TDC
+            // is still ahead when TDC has passed.)
+            if pos > x_sp + 0.25 {
+                self.fire_cycle[s] += 1;
+                continue;
+            }
             let t_on = t_sp - self.dwell_us[o] as f64;
             if t_on <= now + look {
                 if self.jobs[o].mode == OutMode::Off && t_sp > now + 200.0 {
@@ -1423,7 +1480,8 @@ impl Ecu {
                 // air model: fuel follows pressure from here on. It had a little help from fuel
                 // left on the port wall by the pulses before it, so start slightly under it.
                 let v = self.map_v().max(0.3);
-                self.fuel_per_volt = 0.9 * (self.ff_pw - self.dead_time_us()).max(0.0) * self.told.inj_flow / v;
+                self.fuel_per_volt = 0.75 * (self.ff_pw - self.dead_time_us()).max(0.0) * self.told.inj_flow / v;
+                self.fpv_start = self.fuel_per_volt;
                 self.pw_us = self.dead_time_us() + self.fuel_per_volt * v / self.told.inj_flow;
                 self.adv_base = -self.late_deg;
                 self.adv_sent = self.adv_base;
@@ -1457,6 +1515,16 @@ impl Ecu {
             if self.wb_ok && self.start_events as usize > 16 * nc {
                 let d = (self.lam_meas - 0.95).clamp(-0.3, 0.3);
                 self.fuel_per_volt *= 1.0 + 0.01 * d;
+            }
+            // Far off, the reading's direction can be believed sooner than its value: an engine
+            // that is drowning or starving right after it caught is pulled back quickly.
+            if self.wb_ok && self.start_events as usize > 6 * nc {
+                if self.lam_meas < 0.78 {
+                    self.fuel_per_volt *= 0.95;
+                } else if self.lam_meas > 1.3 && self.lam_meas < 1.7 {
+                    self.fuel_per_volt *= 1.03;
+                }
+                self.fuel_per_volt = self.fuel_per_volt.clamp(0.3 * self.fpv_start, 2.5 * self.fpv_start);
             }
             if rpm > 550.0 {
                 self.run_events += 1;
@@ -1652,8 +1720,10 @@ impl Ecu {
         // The idle speed is chosen, not told (D10). A firing that does far less work than its
         // slot usually does is a stumble. Stumbles raise the idle speed; a long smooth stretch lowers it again.
         if idle_was && !self.fuel_cut && self.conf_state == Probe2::Idle && self.feat_ok[prev] {
-            let typical = fabsf(self.model.tq.w[1]).max(1.0);
-            if self.tq_ready && w < self.w_avg[prev] - 0.6 * typical {
+            // Before friction has been weighed, the engine's own kinetic energy sets the scale:
+            // a firing that takes a tenth of it away instead of adding is a stumble.
+            let typical = if self.tq_ready { fabsf(self.model.tq.w[1]).max(1.0) } else { 0.17 * e };
+            if w < self.w_avg[prev] - 0.6 * typical {
                 self.stumbles += 1;
                 self.smooth_run = 0;
                 if self.stumbles >= 3 {
@@ -1700,6 +1770,11 @@ impl Ecu {
             if self.wb_ok && self.run_events as usize > 8 * nc {
                 let d = (self.lam_meas - self.lam_target).clamp(-0.3, 0.3);
                 self.fuel_per_volt *= 1.0 + 0.008 * d;
+                if self.lam_meas < 0.75 {
+                    self.fuel_per_volt *= 0.97;
+                } else if self.lam_meas > 1.3 && self.lam_meas < 1.7 {
+                    self.fuel_per_volt *= 1.02;
+                }
             }
             self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_v / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
             // The futures engine takes over only when its model has been taught at this point, the

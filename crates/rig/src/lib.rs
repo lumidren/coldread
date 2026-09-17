@@ -32,6 +32,10 @@ pub struct Rig {
     /// Release the key by itself once the engine carries itself, as a person does.
     pub auto_key: bool,
     carried_ticks: u32,
+    stopped_ticks: u32,
+    /// How many times the key has been turned.
+    pub crank_attempts: u32,
+    recrank_us: Option<u64>,
     pub crank_started_us: Option<u64>,
     pub crank_released_us: Option<u64>,
 }
@@ -54,6 +58,9 @@ impl Rig {
             last_out: EcuOut::SILENT,
             auto_key: true,
             carried_ticks: 0,
+            stopped_ticks: 0,
+            crank_attempts: 0,
+            recrank_us: None,
             crank_started_us: None,
             crank_released_us: None,
         }
@@ -73,11 +80,25 @@ impl Rig {
             if self.ecu.phase == Phase::WaitCrank && !self.human.cranking && self.crank_released_us.is_none() {
                 self.human.cranking = true;
                 self.crank_started_us = Some(raw.t);
+                self.crank_attempts = 1;
+            }
+            // It caught and then died: a person would turn the key again. Up to three attempts.
+            if !self.human.cranking && self.ecu.phase == Phase::Stopped && self.crank_attempts > 0 && self.crank_attempts < 3 && self.engine.rpm() < 20.0 {
+                self.stopped_ticks += 1;
+                if self.stopped_ticks > 20_000 {
+                    self.human.cranking = true;
+                    self.crank_attempts += 1;
+                    self.recrank_us = Some(raw.t);
+                    self.stopped_ticks = 0;
+                }
+            } else {
+                self.stopped_ticks = 0;
             }
             if self.human.cranking {
                 let rpm = self.engine.rpm();
                 self.carried_ticks = if rpm > 480.0 { self.carried_ticks + 1 } else { 0 };
-                let gave_up = self.ecu.phase == Phase::Refused || raw.t - self.crank_started_us.unwrap_or(0) > 20_000_000;
+                let since = raw.t - self.recrank_us.or(self.crank_started_us).unwrap_or(0);
+                let gave_up = self.ecu.phase == Phase::Refused || since > 20_000_000;
                 if self.carried_ticks > 6000 || gave_up {
                     self.human.cranking = false;
                     self.crank_released_us = Some(raw.t);
