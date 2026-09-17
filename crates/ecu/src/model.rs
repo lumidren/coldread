@@ -200,11 +200,21 @@ impl KnockBelief {
     }
 }
 
-/// Estimated Cortex-M7 cycles of one `Model::step`. Counted by hand from the code below:
-/// about 70 single-precision adds and multiplies (3 cycles each as a pessimistic latency),
-/// 6 divides (18), 2 square roots (17), one erf through `cdf` (about 150 with libm),
-/// then doubled for loads, stores and branches. See docs/budget.md.
-pub const STEP_CYCLES: u32 = 2 * (70 * 3 + 6 * 18 + 2 * 17 + 150);
+/// Operations in one `Model::step_with`, counted by hand from the code, and the Cortex-M7
+/// cycles charged for each. See docs/budget.md for where the cycle figures come from.
+pub const STEP_ADD_MUL: u32 = 70;
+pub const CYCLES_ADD_MUL: u32 = 3;
+pub const STEP_DIV: u32 = 6;
+pub const CYCLES_DIV: u32 = 18;
+pub const STEP_SQRT: u32 = 2;
+pub const CYCLES_SQRT: u32 = 17;
+/// One error function, through `cdf`, for the knock probability.
+pub const STEP_ERF: u32 = 1;
+pub const CYCLES_ERF: u32 = 150;
+/// The sum is multiplied by this for loads, stores, branches and the call.
+pub const STEP_OVERHEAD: u32 = 2;
+/// Estimated Cortex-M7 cycles of one model step.
+pub const STEP_CYCLES: u32 = STEP_OVERHEAD * (STEP_ADD_MUL * CYCLES_ADD_MUL + STEP_DIV * CYCLES_DIV + STEP_SQRT * CYCLES_SQRT + STEP_ERF * CYCLES_ERF);
 
 /// Critical pressure ratio flow factor, same textbook form for any gas restriction.
 pub fn psi(pr: f32) -> f32 {

@@ -18,6 +18,11 @@ pub const LOG_CAND: usize = 24;
 /// Longest horizon, in firings.
 pub const MAX_HORIZON: usize = 12;
 
+/// Clock of the processor the budget is written for (Teensy 4.1, i.MX RT1062).
+pub const CLOCK_HZ: f32 = 600.0e6;
+/// The planner may use one part in this many of the shortest firing interval.
+pub const SAFETY: f32 = 8.0;
+
 const TU: [f32; 5] = [0.0, -1.0, 1.0, -3.0, 3.0];
 const DA: [f32; 5] = [0.0, -1.5, 1.5, -4.0, 4.0];
 
@@ -112,8 +117,6 @@ impl Futures {
     /// The fixed budget: the shortest firing interval this engine can have, times the
     /// processor clock, divided by the safety factor. See docs/budget.md.
     pub fn budget_for(n_cyl: usize, rev_ceiling: f32) -> u32 {
-        const CLOCK_HZ: f32 = 600.0e6;
-        const SAFETY: f32 = 8.0;
         let interval_s = 120.0 / (n_cyl as f32 * rev_ceiling.max(1000.0));
         (interval_s * CLOCK_HZ / SAFETY) as u32
     }
