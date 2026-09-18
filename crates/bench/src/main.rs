@@ -155,6 +155,10 @@ fn summarise(lines: &[String], command: &str, what: &str) -> String {
         ("tdc_inside_own_claim", prop(within, with_tdc)),
         ("idle_abs_error_rpm", q(idle_err)),
         ("idle_rpm_sd", q(vals("idle_rpm_sd", &any))),
+        ("air_wot_ratio", q(vals("air_wot_ratio", &any))),
+        ("mbt_windows_used", num(sum("mbt_windows"))),
+        ("mbt_windows_dropped", num(sum("mbt_dropped"))),
+        ("crank_attempts", q(vals("crank_attempts", &any))),
         ("idle_lambda", q(vals("idle_lambda", &any))),
         ("part_lambda", q(vals("part_lambda", &any))),
         ("wot_lambda", q(vals("wot_lambda", &any))),
@@ -178,6 +182,24 @@ fn summarise(lines: &[String], command: &str, what: &str) -> String {
         ("model_rejects", num(sum("model_rejects"))),
         ("safety_cuts", num(sum("safety_cuts"))),
         ("engine_seconds", num(sum("engine_s"))),
+        ("m360", {
+            // Which method could tell the two turns apart, among engines that got as far as needing to.
+            let reached = |l: &str| get_bool(l, "m360_spark") == Some(true);
+            let sym = |l: &str| get_bool(l, "symmetric_true") == Some(true);
+            let cnt = |key: &str, want_sym: bool| count(&|l: &str| reached(l) && sym(l) == want_sym && get_bool(l, key) == Some(true));
+            let tot = |want_sym: bool| count(&|l: &str| reached(l) && sym(l) == want_sym);
+            let side = |want_sym: bool| {
+                obj(&[
+                    ("engines", num(tot(want_sym) as f64)),
+                    ("crank_rhythm", num(cnt("m360_crank", want_sym) as f64)),
+                    ("cam", num(cnt("m360_cam", want_sym) as f64)),
+                    ("map_pulses", num(cnt("m360_map", want_sym) as f64)),
+                    ("spark_gap", num(cnt("m360_spark", want_sym) as f64)),
+                    ("test_fire", num(cnt("m360_fire", want_sym) as f64)),
+                ])
+            };
+            obj(&[("symmetric", side(true)), ("asymmetric", side(false))])
+        }),
     ])
 }
 
@@ -272,6 +294,9 @@ fn identify(a: &Args) {
         let sigma = if ok.is_empty() { f64::NAN } else { ok.iter().filter_map(|l| f(l, "tdc_sigma")).sum::<f64>() / ok.len() as f64 };
         let crank: Vec<f64> = ok.iter().filter_map(|l| f(l, "crank_s")).collect();
         let (_, crank_med, _) = quantiles(crank);
+        let cr_err: Vec<f64> = ok.iter().filter_map(|l| Some((f(l, "cr_eff")? - f(l, "cr_true")?).abs())).collect();
+        let (_, cr_med, cr_p90) = quantiles(cr_err);
+        let sym_right = ok.iter().filter(|l| get_bool(l, "symmetric") == get_bool(l, "symmetric_seen")).count();
         obj(&[
             ("engines", num(ls.len() as f64)),
             ("read", num(ok.len() as f64)),
@@ -286,6 +311,9 @@ fn identify(a: &Args) {
             ("claimed_sigma_deg", num(sigma)),
             ("inside_three_sigma", num(inside as f64)),
             ("crank_seconds_median", num(crank_med)),
+            ("cr_abs_error_median", num(cr_med)),
+            ("cr_abs_error_p90", num(cr_p90)),
+            ("symmetry_right", num(sym_right as f64)),
         ])
     };
     let groups = format!("{{{}}}", by.iter().map(|(k, v)| format!("\"{k}\":{}", group(v))).collect::<Vec<_>>().join(","));
@@ -309,14 +337,84 @@ fn identify(a: &Args) {
     println!("wrote {}", a.out.join("identify.json").display());
 }
 
+/// The budget table, worked out from the constants in the ECU and from real planner calls.
+fn budget(a: &Args) {
+    use coldread_ecu::futures::{Futures, Goal, CLOCK_HZ, SAFETY};
+    use coldread_ecu::model::{self, Action, Model, State};
+    let row = |n_cyl: usize, rpm: f32| {
+        let b = Futures::budget_for(n_cyl, rpm);
+        // One real planning call on a model with plausible numbers, to count what fits.
+        let mut m = Model::new(n_cyl, 14.7, 4.3);
+        m.air.w = [100.0, 0.0, -30.0, 0.0];
+        m.thr.w = [300.0, 8000.0, 90_000.0];
+        m.kappa = 0.004;
+        m.tq.w = [220.0, 1500.0, 500.0];
+        m.knock.w = [-6.0, 4.0, 4.0, -0.6];
+        let mut f = Futures::new(b);
+        let g = Goal {
+            idle: true,
+            e_target: 5000.0,
+            air_target: 0.0,
+            lambda_base: 1.0,
+            lambda_options: 1,
+            e_max: 0.5 * 680.0 * 680.0,
+            p_knock_max: 0.05,
+            adv_cap: 40.0,
+            adv_floor: -10.0,
+            reserve: 5.0,
+            throttle_step: 0.004,
+            horizon: (2 * n_cyl).clamp(4, 12) as u8,
+        };
+        let d = f.plan(&m, &State { e: 5000.0, v: 1.6 }, &Action { throttle: 0.05, adv: 10.0, lambda: 1.0 }, &g);
+        obj(&[
+            ("cylinders", num(n_cyl as f64)),
+            ("rpm", num(rpm as f64)),
+            ("interval_ms", num(120_000.0 / (n_cyl as f64 * rpm as f64))),
+            ("budget_cycles", num(b as f64)),
+            ("steps_that_fit", num((b / model::STEP_CYCLES) as f64)),
+            ("horizon", num(d.horizon as f64)),
+            ("futures_evaluated", num(d.n_eval as f64)),
+            ("cycles_used", num(d.cycles_used as f64)),
+            ("truncated", d.truncated.to_string()),
+        ])
+    };
+    let sum = model::STEP_ADD_MUL * model::CYCLES_ADD_MUL + model::STEP_DIV * model::CYCLES_DIV + model::STEP_SQRT * model::CYCLES_SQRT + model::STEP_ERF * model::CYCLES_ERF;
+    let out = obj(&[
+        ("simulated", "true".into()),
+        ("what", esc("The fixed operation budget of the futures engine, from the constants in the ECU")),
+        ("command", esc("cargo run --offline --release -p coldread-bench -- budget")),
+        ("clock_mhz", num(CLOCK_HZ as f64 / 1.0e6)),
+        ("safety", num(SAFETY as f64)),
+        ("add_mul_ops", num(model::STEP_ADD_MUL as f64)),
+        ("add_mul_cycles", num(model::CYCLES_ADD_MUL as f64)),
+        ("div_ops", num(model::STEP_DIV as f64)),
+        ("div_cycles", num(model::CYCLES_DIV as f64)),
+        ("sqrt_ops", num(model::STEP_SQRT as f64)),
+        ("sqrt_cycles", num(model::CYCLES_SQRT as f64)),
+        ("erf_ops", num(model::STEP_ERF as f64)),
+        ("erf_cycles", num(model::CYCLES_ERF as f64)),
+        ("sum_cycles", num(sum as f64)),
+        ("overhead", num(model::STEP_OVERHEAD as f64)),
+        ("step_cycles", num(model::STEP_CYCLES as f64)),
+        ("c1", row(1, 6500.0)),
+        ("c4", row(4, 6500.0)),
+        ("c8", row(8, 6500.0)),
+        ("c8_fast", row(8, 8000.0)),
+    ]);
+    fs::create_dir_all(&a.out).unwrap();
+    fs::write(a.out.join("budget.json"), out + "\n").unwrap();
+    println!("wrote {}", a.out.join("budget.json").display());
+}
+
 fn main() {
     let a = args();
     match a.cmd.as_str() {
+        "budget" => budget(&a),
         "level1" => level(&a, "level1", Level::One, 40, "Level 1: four cylinders, port injection, naturally aspirated, correct wiring. Development engines."),
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify [--n N] [--threads 2] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|identify|budget [--n N] [--threads 2] [--out docs/results]");
             std::process::exit(2);
         }
     }

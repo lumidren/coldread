@@ -100,6 +100,11 @@ pub struct RunResult {
     pub model_rejects: u32,
     pub safety_cuts: u32,
     pub methods: [bool; 5],
+    pub symmetric_true: bool,
+    /// The model's air per cylinder at wide open throttle, over a cylinder full of outside air.
+    pub air_wot_ratio: f64,
+    pub mbt_windows: u32,
+    pub mbt_dropped: u32,
     pub engine_s: f64,
 }
 
@@ -110,6 +115,8 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let start_c = spec.t_coolant0 - 273.15;
     let shuffled = spec.out_load[0] != hidden_engine::Load::Injector(0);
     let disp = spec.displacement();
+    let symmetric_true = spec.symmetric_360();
+    let full_cyl_mg = disp / spec.n_cyl as f64 * spec.p_amb / (287.0 * spec.t_amb) * 1.0e6;
     // A load that grows with speed squared, sized so that about 85 N m per litre balances
     // at 70 % of the rev ceiling. Full throttle then settles in the middle of the range.
     let w_bal = 0.7 * spec.rev_ceiling * std::f64::consts::PI / 30.0;
@@ -286,6 +293,10 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         model_rejects: rig.ecu.model_rejects,
         safety_cuts: tr.held_cuts + tr.coil_on_time + tr.injector_on_time + tr.rev_limit + tr.watchdog + tr.crank_lost + tr.overheat + tr.knock,
         methods: [m.crank_rhythm, m.cam, m.map_pulses, m.spark_gap, m.test_fire],
+        symmetric_true,
+        air_wot_ratio: if rig.ecu.model.air.updates > 0 { rig.ecu.model.air_wot(3.0) as f64 / full_cyl_mg } else { f64::NAN },
+        mbt_windows: rig.ecu.mbt_windows,
+        mbt_dropped: rig.ecu.mbt_dropped,
         engine_s: rig.time_s(),
     }
 }
@@ -359,6 +370,10 @@ impl RunResult {
             ("m360_map", self.methods[2].to_string()),
             ("m360_spark", self.methods[3].to_string()),
             ("m360_fire", self.methods[4].to_string()),
+            ("symmetric_true", self.symmetric_true.to_string()),
+            ("air_wot_ratio", num(self.air_wot_ratio)),
+            ("mbt_windows", num(self.mbt_windows as f64)),
+            ("mbt_dropped", num(self.mbt_dropped as f64)),
             ("engine_s", num(self.engine_s)),
         ])
     }
