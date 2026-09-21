@@ -221,6 +221,7 @@ pub struct Ecu {
     /// Fuel per cylinder per volt of manifold pressure, mg/V. The one-number air model used until the real one has data.
     pub fuel_per_volt: f32,
     fpv_start: f32,
+    mix_t: Micros,
     pub adv_base: f32,
     pub adv_sent: f32,
     pub lam_target: f32,
@@ -241,6 +242,13 @@ pub struct Ecu {
     lp_u: f32,
     lp_n: f32,
     steady: u16,
+    cyc_sum: [f32; 3],
+    cyc_lo: f32,
+    cyc_hi: f32,
+    cyc_k: u16,
+    cyc_n: f32,
+    map_cycle: f32,
+    map_swing: f32,
     dither_sign: f32,
     dither_cnt: u16,
     mb_s: [f32; 6],
@@ -307,6 +315,10 @@ pub struct Ecu {
     win_air_n: f32,
     /// Times the futures engine was taken off duty because its model disagreed with the mixture sensor.
     pub model_rejects: u32,
+    /// What the hand-over to the futures engine is still waiting for, one bit per condition:
+    /// air model taught, throttle model taught, torque weighed, gain positive, outputs confirmed,
+    /// idling, steady, model agrees with the mixture sensor.
+    pub ready_flags: u8,
     bad_trim: u16,
 }
 
@@ -409,6 +421,7 @@ impl Ecu {
             pw_us: 0.0,
             fuel_per_volt: 0.0,
             fpv_start: 0.0,
+            mix_t: 0,
             adv_base: -10.0,
             adv_sent: -10.0,
             lam_target: 1.0,
@@ -428,6 +441,13 @@ impl Ecu {
             lp_u: 0.0,
             lp_n: 0.0,
             steady: 0,
+            cyc_sum: [0.0; 3],
+            cyc_lo: 9.0,
+            cyc_hi: 0.0,
+            cyc_k: 0,
+            cyc_n: 0.0,
+            map_cycle: 0.0,
+            map_swing: 0.0,
             dither_sign: 1.0,
             dither_cnt: 0,
             mb_s: [0.0; 6],
@@ -487,6 +507,7 @@ impl Ecu {
             win_air: 0.0,
             win_air_n: 0.0,
             model_rejects: 0,
+            ready_flags: 0,
             bad_trim: 0,
         }
     }
@@ -626,6 +647,28 @@ impl Ecu {
                     0.6
                 }
             }
+        }
+    }
+    /// Correct the one-number air model from the mixture sensor, then wait.
+    ///
+    /// What the sensor reads now was injected several cycles ago: the charge has to be drawn in,
+    /// burned, pushed out and carried down the pipe. Correcting on every firing would go on
+    /// correcting an error that is already fixed, and run the engine lean until it dies. So: one
+    /// step, sized by the reading, then nothing until the gas it changed has had time to arrive.
+    fn mixture_step(&mut self, target: f32, rpm: f32) {
+        if !self.wb_ok || self.fuel_cut {
+            return;
+        }
+        let wait_s = 4.0 * 120.0 / rpm.max(200.0) + 0.25;
+        if (self.now.saturating_sub(self.mix_t)) as f32 * 1.0e-6 < wait_s {
+            return;
+        }
+        self.mix_t = self.now;
+        let r = (self.lam_meas / target).clamp(0.6, 1.5);
+        let far = fabsf(r - 1.0) > 0.12;
+        self.fuel_per_volt *= powf(r, if far { 0.7 } else { 0.35 });
+        if self.fpv_start > 0.0 {
+            self.fuel_per_volt = self.fuel_per_volt.clamp(0.3 * self.fpv_start, 2.5 * self.fpv_start);
         }
     }
     /// Share of injected fuel that lands on the port wall. More when the engine is cold.
@@ -1511,20 +1554,9 @@ impl Ecu {
             self.adv_base = ((rpm - 350.0) / 40.0).clamp(-self.late_deg, 8.0);
             self.adv_sent = self.adv_base;
             // The exhaust is still full of air from cranking, so the mixture reading is not
-            // believed until every cylinder has been firing for a while.
-            if self.wb_ok && self.start_events as usize > 16 * nc {
-                let d = (self.lam_meas - 0.95).clamp(-0.3, 0.3);
-                self.fuel_per_volt *= 1.0 + 0.01 * d;
-            }
-            // Far off, the reading's direction can be believed sooner than its value: an engine
-            // that is drowning or starving right after it caught is pulled back quickly.
-            if self.wb_ok && self.start_events as usize > 6 * nc {
-                if self.lam_meas < 0.78 {
-                    self.fuel_per_volt *= 0.95;
-                } else if self.lam_meas > 1.3 && self.lam_meas < 1.7 {
-                    self.fuel_per_volt *= 1.03;
-                }
-                self.fuel_per_volt = self.fuel_per_volt.clamp(0.3 * self.fpv_start, 2.5 * self.fpv_start);
+            // believed until every cylinder has been firing for a few cycles.
+            if self.start_events as usize > 6 * nc {
+                self.mixture_step(0.95, rpm);
             }
             if rpm > 550.0 {
                 self.run_events += 1;
@@ -1594,13 +1626,33 @@ impl Ecu {
             }
         }
 
-        // Steady or moving?
-        self.lp_v += (map_v - self.lp_v) * 0.08;
-        self.lp_u += (u - self.lp_u) * 0.08;
+        // Steady or moving? Judged on whole-cycle means: on an engine with few cylinders or uneven
+        // firing, pressure and speed swing inside every cycle while the engine is perfectly steady.
         self.lp_n += (n - self.lp_n) * 0.08;
-        let quiet = fabsf(map_v - self.lp_v) < 0.05 && fabsf(u - self.lp_u) < 0.006 && fabsf(n - self.lp_n) < 0.03 * self.lp_n.max(0.3);
-        self.steady = if quiet { self.steady.saturating_add(1) } else { 0 };
-        let steady = self.steady as usize > 6 * nc;
+        self.cyc_sum[0] += map_v;
+        self.cyc_sum[1] += u;
+        self.cyc_sum[2] += n;
+        self.cyc_lo = self.cyc_lo.min(map_v);
+        self.cyc_hi = self.cyc_hi.max(map_v);
+        self.cyc_k += 1;
+        if self.cyc_k as usize >= nc {
+            let k = self.cyc_k as f32;
+            let (v, uu, nn) = (self.cyc_sum[0] / k, self.cyc_sum[1] / k, self.cyc_sum[2] / k);
+            let quiet = fabsf(v - self.lp_v) < 0.05 && fabsf(uu - self.lp_u) < 0.006 && fabsf(nn - self.cyc_n) < 0.03 * self.cyc_n.max(0.3);
+            self.steady = if quiet { self.steady.saturating_add(1) } else { 0 };
+            self.lp_v += (v - self.lp_v) * 0.3;
+            self.lp_u += (uu - self.lp_u) * 0.3;
+            self.cyc_n += (nn - self.cyc_n) * 0.3;
+            self.map_cycle = v;
+            self.map_swing = self.cyc_hi - self.cyc_lo;
+            self.cyc_sum = [0.0; 3];
+            self.cyc_lo = 9.0;
+            self.cyc_hi = 0.0;
+            self.cyc_k = 0;
+        }
+        let steady = self.steady >= 5;
+        // Where the manifold pulses hard, fuel is metered on the cycle's mean pressure.
+        let map_fuel = if self.map_swing > 0.1 && self.map_cycle > 0.0 { self.map_cycle } else { map_v };
 
         // Manifold filling rate, from moments when it is moving.
         let dt = (self.now.saturating_sub(self.t_prev_ev)) as f32 * 1.0e-6;
@@ -1767,16 +1819,8 @@ impl Ecu {
                 self.lam_target = if pedal > 0.9 { 0.9 } else { 1.0 - 0.1 * cold };
             }
             self.adv_sent = self.adv_base;
-            if self.wb_ok && self.run_events as usize > 8 * nc {
-                let d = (self.lam_meas - self.lam_target).clamp(-0.3, 0.3);
-                self.fuel_per_volt *= 1.0 + 0.008 * d;
-                if self.lam_meas < 0.75 {
-                    self.fuel_per_volt *= 0.97;
-                } else if self.lam_meas > 1.3 && self.lam_meas < 1.7 {
-                    self.fuel_per_volt *= 1.02;
-                }
-            }
-            self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_v / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
+            self.mixture_step(self.lam_target, rpm);
+            self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_fuel / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
             // The futures engine takes over only when its model has been taught at this point, the
             // fuel-cut tests have put numbers on torque and friction, and the model's air agrees
             // with what the mixture sensor implies right now.
@@ -1784,6 +1828,14 @@ impl Ecu {
             let implied = fuel_mg * self.told.afr_stoich * if self.wb_ok { self.lam_meas } else { self.lam_target };
             let agrees = fabsf(air / implied.max(1.0e-3) - 1.0) < 0.12;
             let ready = self.model.air.updates >= 4 && self.model.thr.updates >= 3 && self.tq_ready && self.model.tq.w[0] > 0.0;
+            self.ready_flags = (self.model.air.updates >= 4) as u8
+                | ((self.model.thr.updates >= 3) as u8) << 1
+                | (self.tq_ready as u8) << 2
+                | ((self.model.tq.w[0] > 0.0) as u8) << 3
+                | (self.confirmed as u8) << 4
+                | (idle as u8) << 5
+                | (steady as u8) << 6
+                | (agrees as u8) << 7;
             if ready && self.confirmed && idle && steady && agrees {
                 self.mode = ControlMode::Futures;
                 self.trim = (implied / air).clamp(0.8, 1.25);
@@ -1792,7 +1844,7 @@ impl Ecu {
             }
         } else {
             let air_wot = self.model.air_wot(n);
-            let air_now = self.model.air_mg(map_v, n);
+            let air_now = self.model.air_mg(map_fuel, n);
             let load = (air_now / air_wot).clamp(0.0, 1.5);
             let mbt = self.model.mbt_adv(n, load);
             let knock_cap = Model::adv_ref(n, load) + self.model.knock.limit(load, n, -2.05);

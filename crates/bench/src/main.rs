@@ -1,6 +1,6 @@
 //! Every number in the README comes from a command in this program.
 //!
-//!   coldread-bench level1   [--n 40]  [--threads 2] [--out docs/results]
+//!   coldread-bench level1   [--n 40]  [--threads 4] [--out docs/results]
 //!   coldread-bench level2   [--n 120]
 //!   coldread-bench identify [--n 240]
 //!
@@ -36,7 +36,7 @@ fn args() -> Args {
     Args {
         cmd: a.get(1).cloned().unwrap_or_default(),
         n: get("--n").and_then(|v| v.parse().ok()),
-        threads: get("--threads").and_then(|v| v.parse().ok()).unwrap_or(2).clamp(1, 4),
+        threads: get("--threads").and_then(|v| v.parse().ok()).unwrap_or(4).clamp(1, 4),
         out: PathBuf::from(get("--out").unwrap_or_else(|| "docs/results".into())),
     }
 }
@@ -414,7 +414,7 @@ fn main() {
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify|budget [--n N] [--threads 2] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|identify|budget [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }

@@ -69,7 +69,7 @@ fn main() {
         if (k % 10_000 == 9_999 || (fine && k % 1000 == 0)) && !matches!(e.phase, Phase::Electrical | Phase::WaitCrank | Phase::Refused) {
             let t = rig.engine.truth();
             println!(
-                "t={:6.2}s {:?}/{:?} rpm {:5.0} (ecu {:5.0}) map {:5.1}kPa thr {:.3}->{:.3} adv {:5.1} pw {:5.0}us lam {:.2} (true {:.2}) cool {:.0}C fut {}/{} conf {} knock {} mis {} | Tind {:5.1} trim {:.2} ped {:.2} rej {}",
+                "t={:6.2}s {:?}/{:?} rpm {:5.0} (ecu {:5.0}) map {:5.1}kPa thr {:.3}->{:.3} adv {:5.1} pw {:5.0}us lam {:.2} (true {:.2}) cool {:.0}C fut {}/{} conf {} knock {} mis {} | Tind {:5.1} trim {:.2} ped {:.2} rej {} rdy {:08b} air {} thr {}",
                 rig.time_s(),
                 e.phase,
                 e.mode,
@@ -91,7 +91,10 @@ fn main() {
                 t.torque_ind,
                 e.trim,
                 e.pedal(),
-                e.model_rejects
+                e.model_rejects,
+                e.ready_flags,
+                e.model.air.updates,
+                e.model.thr.updates
             );
         }
     }
