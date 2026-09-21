@@ -15,5 +15,5 @@ pub mod probe;
 pub mod rhythm;
 pub mod told;
 
-pub use ecu::{ControlMode, Ecu, Phase, Refusal};
+pub use ecu::{ControlMode, Ecu, Lost, Phase, Refusal, StopReason};
 pub use told::Told;

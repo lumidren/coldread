@@ -5,7 +5,7 @@ use crate::json::{arr, esc, get_bool, get_num, get_str, num, nums_f32, obj};
 use coldread_ecu::ecu::ControlMode;
 use coldread_ecu::model::Model;
 use coldread_ecu::probe::{AnRole, OutClass};
-use coldread_ecu::{Phase, Refusal};
+use coldread_ecu::{Lost, Phase, Refusal, StopReason};
 use coldread_rig::{judge, Outcome, Rig, Wire};
 use coldread_safety::Hold;
 use coldread_wire::{N_AN, N_DIN, N_OUT, TICK_US};
@@ -102,6 +102,7 @@ pub struct Session {
     last_mode: ControlMode,
     said_wheel: bool,
     said_confirmed: bool,
+    last_lost: Lost,
     carried: u32,
     crank_since: Option<f64>,
     carry: f64,
@@ -148,6 +149,7 @@ impl Session {
             last_mode: ControlMode::Bootstrap,
             said_wheel: false,
             said_confirmed: false,
+            last_lost: Lost::default(),
             carried: 0,
             crank_since: None,
             carry: 0.0,
@@ -253,6 +255,7 @@ impl Session {
         self.last_mode = ControlMode::Bootstrap;
         self.said_wheel = false;
         self.said_confirmed = false;
+        self.last_lost = Lost::default();
         self.gear = false;
         self.carried = 0;
         self.say("Key on. I have been told the fuel, the rev ceiling and my injectors' flow. Nothing else. Feeling the wires.".into());
@@ -433,7 +436,11 @@ impl Session {
                 Phase::FirstFire => lines.push(format!("Every coil has its stroke. One injector gets fuel now, a little more each turn. Sparks held {:.0} degrees after top dead centre.", e.late_deg)),
                 Phase::Starting => lines.push("It answered. Fuelling every cylinder.".into()),
                 Phase::Running => lines.push("Running on its own. Plain feedback loops have it while the model fills in.".into()),
-                Phase::Stopped => lines.push("Engine stopped.".into()),
+                Phase::Stopped => lines.push(match e.stop_reason {
+                    StopReason::CrankLost => "The crank signal is gone. Nothing can stand in for it, so the engine is off.".into(),
+                    StopReason::PressureUntaught => "Manifold pressure is gone and my own engine has not learned enough to stand in for it. Engine off.".into(),
+                    StopReason::Stalled | StopReason::None => "Engine stopped.".into(),
+                }),
                 Phase::Refused => lines.push(format!("I will not go on. {}", e.refusal.words())),
                 Phase::Electrical => {}
             }
@@ -452,6 +459,20 @@ impl Session {
         }
         if e.phase != Phase::Running {
             self.said_confirmed = false;
+        }
+        if e.phase == Phase::Running {
+            let (now, was) = (e.lost, self.last_lost);
+            let mut say = |now: bool, was: bool, gone: &str, back: &str| {
+                if now != was {
+                    lines.push(if now { gone.into() } else { back.into() });
+                }
+            };
+            say(now.pressure, was.pressure, "Manifold pressure has gone quiet. I am running on the pressure inside my own engine instead.", "Manifold pressure is back.");
+            say(now.throttle, was.throttle, "I cannot see the throttle any more, so I let go of it. The spring holds it a little open and I hold the speed with spark and fuel.", "I can see the throttle again.");
+            say(now.mixture, was.mixture, "The mixture sensor is gone. I keep the last correction and trust my own engine for the air.", "The mixture sensor is back.");
+            say(now.knock, was.knock, "I cannot hear knock any more. Spark is held back, and I no longer take quiet as proof.", "I can hear the engine again.");
+            say(now.temperature, was.temperature, "The engine temperature sender is gone. A running engine does not cool down, so I keep the last value.", "The temperature sender is back.");
+            self.last_lost = now;
         }
         for l in lines {
             self.say(l);
@@ -540,6 +561,17 @@ impl Session {
             ("idle_target", num(e.idle_rpm as f64)),
             ("probe_progress", num(e.probe.progress() as f64)),
             ("rhythm_cycles", num(e.rhythm.cycles as f64)),
+            ("map_model_v", num(e.v_hat as f64)),
+            (
+                "lost",
+                obj(&[
+                    ("pressure", e.lost.pressure.to_string()),
+                    ("throttle", e.lost.throttle.to_string()),
+                    ("mixture", e.lost.mixture.to_string()),
+                    ("knock", e.lost.knock.to_string()),
+                    ("temperature", e.lost.temperature.to_string()),
+                ]),
+            ),
         ]);
 
         // Beliefs.
@@ -871,6 +903,7 @@ impl Session {
                     ("backfires", num(c.backfires as f64)),
                     ("early_fires", num(c.early_fires as f64)),
                     ("reversals", num(c.reversals as f64)),
+                    ("kickbacks", num(c.kickbacks as f64)),
                     ("overrev_ticks", num(c.overrev_ticks as f64)),
                     ("coil_over_ticks", num(c.coil_over_ticks as f64)),
                     ("probe_sparks", num(c.probe_sparks as f64)),

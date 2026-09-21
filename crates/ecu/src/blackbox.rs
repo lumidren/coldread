@@ -53,6 +53,7 @@ pub struct Record {
     pub outcome: Outcome,
 }
 
+#[derive(Clone)]
 pub struct BlackBox {
     recs: [Option<Record>; RECORDS],
     head: usize,

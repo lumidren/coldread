@@ -26,6 +26,7 @@ fn main() {
     println!("engine: {}  wheel {}-{} cam {:?} cr {:.1} start {:.0} C", spec.label, spec.wheel_slots, spec.wheel_missing, spec.cam.is_some(), spec.cr, spec.t_coolant0 - 273.15);
     let mut rig = Rig::new(spec, 1);
     let mut last_phase = Phase::Electrical;
+    let mut last_mis = 0;
     let t0 = std::time::Instant::now();
     let ticks = (secs / 50e-6) as u64;
     for k in 0..ticks {
@@ -66,6 +67,17 @@ fn main() {
             }
         }
         let fine = std::env::var("FINE").ok().and_then(|v| v.parse::<f64>().ok()).map_or(false, |t0| rig.time_s() > t0 && rig.time_s() < t0 + 2.5);
+        // MISS=1 prints a line only when a misfire has just been counted.
+        let mis = rig.engine.truth().counters.misfires;
+        if std::env::var("MISS").is_ok() {
+            if mis > last_mis {
+                let t = rig.engine.truth();
+                let worst = t.cyl[..rig.engine.spec().n_cyl].iter().fold((0.0f64, 0.0f64), |a, c| if c.residual > a.0 { (c.residual, c.lambda) } else { a });
+                println!("miss t={:6.2} rpm {:5.0} map {:5.1} thr {:.3} pedal {:.2} cut {} mode {:?} conf {} residual {:.2} lam {:.2} adv {:.0} idle_target {:.0}", rig.time_s(), t.rpm, t.map_pa / 1000.0, t.throttle, rig.human.pedal, e.fuel_cut, e.mode, e.confirmed, worst.0, worst.1, e.adv_sent, e.idle_now);
+                last_mis = mis;
+            }
+            continue;
+        }
         if (k % 10_000 == 9_999 || (fine && k % 1000 == 0)) && !matches!(e.phase, Phase::Electrical | Phase::WaitCrank | Phase::Refused) {
             let t = rig.engine.truth();
             println!(

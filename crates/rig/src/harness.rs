@@ -36,6 +36,7 @@ impl Noise {
     }
 }
 
+#[derive(Clone)]
 pub struct Harness {
     pub noise: Noise,
     rng: Rng,

@@ -87,6 +87,8 @@ struct Cyl {
     pmax: f64,
     fired: bool,
     had_fuel: bool,
+    /// Fuel sent through the injector's pulses since the last intake valve closing, kg.
+    pulsed: f64,
     spark_atdc: f64,
     truth: CylTruth,
 }
@@ -124,8 +126,12 @@ pub struct Counters {
     pub backfires: u64,
     /// Mixture lit more than 60 degrees before top dead centre.
     pub early_fires: u64,
-    /// The crank was pushed backwards.
+    /// The crank came to rest and was pushed backwards. A stalling engine rocks back against
+    /// compression like this and it is harmless.
     pub reversals: u64,
+    /// Pushed backwards by a charge burning before top dead centre. This is the dangerous one:
+    /// it breaks starters and wrists.
+    pub kickbacks: u64,
     /// Ticks above the rev ceiling.
     pub overrev_ticks: u64,
     /// Ticks with a coil held past saturation.
@@ -238,6 +244,7 @@ impl OutState {
     };
 }
 
+#[derive(Clone)]
 pub struct Engine {
     spec: EngineSpec,
     rng: Rng,
@@ -424,6 +431,7 @@ impl Engine {
                 pmax: 0.0,
                 fired: false,
                 had_fuel: false,
+                pulsed: 0.0,
                 spark_atdc: 0.0,
                 truth: CylTruth::default(),
             });
@@ -528,6 +536,10 @@ impl Engine {
         } else {
             if drive1 < -3.0 * t_fric && self.w1 > 0.0 {
                 self.counters.reversals += 1;
+                let burning_early = (0..self.spec.n_cyl).any(|i| self.cyl[i].burning && (self.theta - self.spec.tdc[i]).rem_euclid(720.0) > 360.0);
+                if burning_early {
+                    self.counters.kickbacks += 1;
+                }
             }
             self.w1 = 0.0;
             0.0
@@ -822,6 +834,9 @@ impl Engine {
                         let x = self.spec.film_x[0] + (self.spec.film_x[1] - self.spec.film_x[0]) * cold;
                         self.cyl[cyl].film += x * dm;
                         self.cyl[cyl].pvap += (1.0 - x) * dm;
+                        if on_us > 0.0 {
+                            self.cyl[cyl].pulsed += dm;
+                        }
                         self.fuel_kg += dm;
                     }
                 }
@@ -1142,7 +1157,10 @@ impl Engine {
                 c.truth.lambda = if fuel > 1.0e-12 { (c.g.a / (afr * fuel)).min(9.9) } else { 9.9 };
                 c.truth.residual = (c.g.ba + c.g.bf) / m2;
                 c.truth.air_kg = c.g.a;
-                c.had_fuel = fuel > 1.0e-9 && c.truth.lambda < 1.6 && c.truth.lambda > 0.55;
+                // Film left on the port wall still drifts in while fuel is deliberately cut. That
+                // is not a misfire: a miss needs fuel that was injected for this cycle.
+                c.had_fuel = fuel > 1.0e-9 && c.pulsed > 0.0 && c.truth.lambda < 1.6 && c.truth.lambda > 0.55;
+                c.pulsed = 0.0;
             }
             c.last_phi = phi;
 

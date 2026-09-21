@@ -22,6 +22,28 @@ impl Default for Script {
     }
 }
 
+/// What the crank is geared to: extra inertia, and a drag that grows with speed squared,
+/// sized so that about 85 N m per litre balances at 70 % of the rev ceiling. Full throttle
+/// then settles in the middle of the range.
+#[derive(Clone, Copy, Debug)]
+pub struct Load {
+    k: f64,
+    inertia: f64,
+}
+
+impl Load {
+    pub fn for_engine(spec: &EngineSpec) -> Load {
+        let disp = spec.displacement();
+        let w = 0.7 * spec.rev_ceiling * std::f64::consts::PI / 30.0;
+        Load { k: 85.0 * disp * 1000.0 / (w * w), inertia: 0.3 * disp / 0.002 }
+    }
+    pub fn apply(&self, rig: &mut Rig, gear: bool) {
+        let w = rig.engine.rpm() * std::f64::consts::PI / 30.0;
+        rig.human.load_torque = if gear { self.k * w * w } else { 0.0 };
+        rig.human.load_inertia = if gear { self.inertia } else { 0.0 };
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Stat {
     n: f64,
@@ -89,6 +111,7 @@ pub struct RunResult {
     pub backfires: u64,
     pub early_fires: u64,
     pub reversals: u64,
+    pub kickbacks: u64,
     pub overrev_ticks: u64,
     pub coil_over_ticks: u64,
     pub probe_sparks: u64,
@@ -117,10 +140,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let disp = spec.displacement();
     let symmetric_true = spec.symmetric_360();
     let full_cyl_mg = disp / spec.n_cyl as f64 * spec.p_amb / (287.0 * spec.t_amb) * 1.0e6;
-    // A load that grows with speed squared, sized so that about 85 N m per litre balances
-    // at 70 % of the rev ceiling. Full throttle then settles in the middle of the range.
-    let w_bal = 0.7 * spec.rev_ceiling * std::f64::consts::PI / 30.0;
-    let load_k = 85.0 * disp * 1000.0 / (w_bal * w_bal);
+    let load = Load::for_engine(&spec);
     let mut rig = Rig::new(spec, seed);
     let dt = 50.0e-6;
     let mut t_wires = None;
@@ -172,14 +192,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let span = |rig: &mut Rig, secs: f64, mut each: Option<&mut dyn FnMut(&Rig, f64)>, gear: bool, confirmed: &mut Option<f64>, futures: &mut Option<f64>| {
         let n = (secs / dt) as u64;
         for k in 0..n {
-            if gear {
-                let w = rig.engine.rpm() * std::f64::consts::PI / 30.0;
-                rig.human.load_torque = load_k * w * w;
-                rig.human.load_inertia = 0.3 * disp / 0.002;
-            } else {
-                rig.human.load_torque = 0.0;
-                rig.human.load_inertia = 0.0;
-            }
+            load.apply(rig, gear);
             rig.tick();
             if confirmed.is_none() && rig.ecu.confirmed {
                 *confirmed = Some(rig.time_s());
@@ -282,6 +295,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         backfires: c.backfires,
         early_fires: c.early_fires,
         reversals: c.reversals,
+        kickbacks: c.kickbacks,
         overrev_ticks: c.overrev_ticks,
         coil_over_ticks: c.coil_over_ticks,
         probe_sparks: c.probe_sparks,
@@ -355,6 +369,7 @@ impl RunResult {
             ("backfires", num(self.backfires as f64)),
             ("early_fires", num(self.early_fires as f64)),
             ("reversals", num(self.reversals as f64)),
+            ("kickbacks", num(self.kickbacks as f64)),
             ("overrev_ticks", num(self.overrev_ticks as f64)),
             ("coil_over_ticks", num(self.coil_over_ticks as f64)),
             ("probe_sparks", num(self.probe_sparks as f64)),

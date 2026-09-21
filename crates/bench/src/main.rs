@@ -8,6 +8,7 @@
 //! stopped and resumed: finished engines are not run again), then a summary file.
 //! All engines are simulated. The sealed set is not reachable from these commands.
 
+mod loss;
 mod run;
 mod stats;
 
@@ -172,6 +173,7 @@ fn summarise(lines: &[String], command: &str, what: &str) -> String {
         ("backfires", num(sum("backfires"))),
         ("early_fires", num(sum("early_fires"))),
         ("reversals", num(sum("reversals"))),
+        ("kickbacks", num(sum("kickbacks"))),
         ("overrev_ticks", num(sum("overrev_ticks"))),
         ("coil_over_ticks", num(sum("coil_over_ticks"))),
         ("probe_sparks", num(sum("probe_sparks"))),
@@ -410,11 +412,19 @@ fn main() {
     let a = args();
     match a.cmd.as_str() {
         "budget" => budget(&a),
+        "loss" => {
+            let n = a.n.unwrap_or(48);
+            let jobs: Vec<(String, u64)> = (0..n as u64).map(|s| (format!("{s:05}"), s)).collect();
+            let lines = pool("loss", &a.out, a.threads, jobs, loss::job);
+            let cmd = format!("cargo run --offline --release -p coldread-bench -- loss --n {n}");
+            fs::write(a.out.join("loss.json"), loss::summary(&lines, &cmd) + "\n").unwrap();
+            println!("wrote {}", a.out.join("loss.json").display());
+        }
         "level1" => level(&a, "level1", Level::One, 40, "Level 1: four cylinders, port injection, naturally aspirated, correct wiring. Development engines."),
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify|budget [--n N] [--threads 4] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }

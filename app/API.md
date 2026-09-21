@@ -43,7 +43,9 @@ After HIDE (poll at about 10 Hz):
     "temp_hot": 36, "temp_cold": 25,          // null if no thermistor is alive
     "fuel_cut": false, "knock_retard": 0, "knocks_heard": 0, "idle_target": 909,
     "probe_progress": 1,                       // 0..1 during phase Electrical
-    "rhythm_cycles": 5                         // compression cycles watched during phase Turning
+    "rhythm_cycles": 5,                        // compression cycles watched during phase Turning
+    "map_model_v": 0.66,                       // manifold pressure as the ECU's own internal engine sees it, sensor volts (runs beside the sensor all the time)
+    "lost": {"pressure": false, "throttle": false, "mixture": false, "knock": false, "temperature": false}   // sensors that have gone quiet and are being stood in for
   },
   "belief": {
     "wheel": {"known": true, "slots": 60, "missing": 2, "certainty": 0.99},
@@ -92,7 +94,7 @@ After HIDE (poll at about 10 Hz):
   "wires": {"out": ["correct"|"wrong"|"unknown", ...18], "an": [...12], "din": [...4]},
   "what_is_wrong": ["..."],
   "engine": {"rpm": 1340, "map_kpa": 24, "lambda": 0.95, "coolant_c": 36, "torque_nm": 5.2, "fuel_g": 12.3},
-  "counters": {"burns": 2124, "misfires": 2, "knock_events": 0, "knock_heavy": 0, "backfires": 0, "early_fires": 0, "reversals": 0, "overrev_ticks": 0, "coil_over_ticks": 0, "probe_sparks": 0}
+  "counters": {"burns": 2124, "misfires": 2, "knock_events": 0, "knock_heavy": 0, "backfires": 0, "early_fires": 0, "reversals": 0, "kickbacks": 0, "overrev_ticks": 0, "coil_over_ticks": 0, "probe_sparks": 0}
 }
 ```
 

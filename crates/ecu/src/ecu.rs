@@ -95,6 +95,33 @@ pub enum ControlMode {
     Futures,
 }
 
+/// Why a running engine was stopped.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StopReason {
+    None,
+    /// It slowed down and died.
+    Stalled,
+    /// The crank signal vanished at speed. There is no trustworthy substitute, so: engine off.
+    CrankLost,
+    /// Manifold pressure vanished before the internal engine knew enough to stand in for it.
+    PressureUntaught,
+}
+
+/// Sensors that have gone quiet, and what is standing in for them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Lost {
+    /// Manifold pressure: the internal engine's own pressure is used.
+    pub pressure: bool,
+    /// Every throttle position track: the motor is let go and the spring holds a known rest position.
+    pub throttle: bool,
+    /// Mixture: the last trim is kept.
+    pub mixture: bool,
+    /// Every knock sensor: spark is held back and quiet is no longer taken as proof of safety.
+    pub knock: bool,
+    /// The hottest thermistor: a running engine is taken to be as hot as it last was.
+    pub temperature: bool,
+}
+
 /// How the 360-degree problem could be settled on this engine, method by method.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Methods360 {
@@ -120,6 +147,7 @@ enum Probe2 {
     Recover,
 }
 
+#[derive(Clone)]
 pub struct Ecu {
     pub told: Told,
     pub phase: Phase,
@@ -315,6 +343,18 @@ pub struct Ecu {
     win_air_n: f32,
     /// Times the futures engine was taken off duty because its model disagreed with the mixture sensor.
     pub model_rejects: u32,
+    pub lost: Lost,
+    pub stop_reason: StopReason,
+    /// Manifold pressure as the internal engine sees it, sensor volts. Runs all the time.
+    pub v_hat: f32,
+    map_bad: u16,
+    map_good: u16,
+    kn_alive: Micros,
+    kn_seen: bool,
+    wb_seen: bool,
+    hot_pin: u8,
+    t_hot: f32,
+    t_known: bool,
     /// What the hand-over to the futures engine is still waiting for, one bit per condition:
     /// air model taught, throttle model taught, torque weighed, gain positive, outputs confirmed,
     /// idling, steady, model agrees with the mixture sensor.
@@ -507,6 +547,17 @@ impl Ecu {
             win_air: 0.0,
             win_air_n: 0.0,
             model_rejects: 0,
+            lost: Lost { pressure: false, throttle: false, mixture: false, knock: false, temperature: false },
+            stop_reason: StopReason::None,
+            v_hat: 0.0,
+            map_bad: 0,
+            map_good: 0,
+            kn_alive: 0,
+            kn_seen: false,
+            wb_seen: false,
+            hot_pin: NONE,
+            t_hot: 20.0,
+            t_known: false,
             ready_flags: 0,
             bad_trim: 0,
         }
@@ -609,7 +660,13 @@ impl Ecu {
             }
         }
         let (main, other) = self.pedal_tracks();
-        if other != main && d[main] > 0.4 && d[other] > 0.05 {
+        // The ratio is learned only while both tracks hold still. A plug being pulled looks, for
+        // a few milliseconds, like a track moving on its own.
+        let still = |k: usize| {
+            let p = self.pedal_pin[k];
+            p != NONE && fabsf(self.an_f[p as usize] - self.an_s[p as usize]) < 0.03
+        };
+        if other != main && d[main] > 0.4 && d[other] > 0.05 && still(main) && still(other) {
             let r = d[other] / d[main];
             self.ped_ratio = if self.ped_ratio == 0.0 { r } else { self.ped_ratio + 0.01 * (r - self.ped_ratio) };
         }
@@ -638,16 +695,48 @@ impl Ecu {
     }
     /// 0 when warm, 1 at 20 C and below. If no sender works, assume cold: it is the safe side for starting.
     fn coldness(&self) -> f32 {
-        match self.temps() {
-            Some((hot, _)) => ((70.0 - hot) / 50.0).clamp(0.0, 1.0),
-            None => {
-                if self.run_events > 4000 {
-                    0.0
-                } else {
-                    0.6
-                }
+        if self.t_known {
+            ((70.0 - self.t_hot) / 50.0).clamp(0.0, 1.0)
+        } else if self.run_events > 4000 {
+            0.0
+        } else {
+            0.6
+        }
+    }
+    /// Keep the engine temperature, every millisecond. The hotter of two senders is the engine.
+    /// If that sender goes quiet while the engine runs, the last value stands: a running engine
+    /// does not cool down. An engine also cannot cool faster than about 2 C per second, which
+    /// keeps the few milliseconds in which a pulled plug reads "colder and colder" out of it.
+    fn temperature_loop(&mut self) {
+        let mut best = (f32::MIN, NONE);
+        let mut hot_ok = false;
+        for &p in &self.temp_pin {
+            if p == NONE {
+                continue;
+            }
+            let v = self.an_s[p as usize];
+            if !(0.03..=4.9).contains(&v) {
+                continue;
+            }
+            hot_ok |= p == self.hot_pin;
+            let t = ntc_celsius(hw::PULLUP_OHM * v / (hw::VREF - v));
+            if t > best.0 {
+                best = (t, p);
             }
         }
+        if best.1 == NONE || (self.hot_pin != NONE && !hot_ok) {
+            self.lost.temperature = self.t_known;
+            if self.phase != Phase::Running && best.1 != NONE {
+                // Engine at rest: what is left is the best there is.
+                self.t_hot = best.0;
+                self.t_known = true;
+            }
+            return;
+        }
+        self.lost.temperature = false;
+        self.hot_pin = best.1;
+        self.t_hot = if self.t_known { best.0.max(self.t_hot - 0.002) } else { best.0 };
+        self.t_known = true;
     }
     /// Correct the one-number air model from the mixture sensor, then wait.
     ///
@@ -679,7 +768,9 @@ impl Ecu {
         550.0 + 70.0 * (14.0 - self.vb_f).clamp(-2.0, 6.0)
     }
     fn map_v(&self) -> f32 {
-        if self.map_pin != NONE {
+        if self.lost.pressure {
+            self.v_hat
+        } else if self.map_pin != NONE {
             self.an_f[self.map_pin as usize]
         } else {
             0.0
@@ -706,10 +797,33 @@ impl Ecu {
         self.v_sum += inp.vbatt;
         self.v_n += 1.0;
         if self.map_pin != NONE {
-            self.map_sum += inp.an_v[self.map_pin as usize];
-            self.map_n += 1.0;
+            // A live sensor never sits on either rail. An unplugged input is pulled to ground.
+            let v = inp.an_v[self.map_pin as usize];
+            if (0.05..4.95).contains(&v) {
+                self.map_sum += v;
+                self.map_n += 1.0;
+                self.map_bad = 0;
+                self.map_good = self.map_good.saturating_add(1);
+                if self.map_good > 4_000 {
+                    self.lost.pressure = false;
+                }
+            } else {
+                self.map_good = 0;
+                self.map_bad = self.map_bad.saturating_add(1);
+                if self.map_bad > 20 {
+                    self.lost.pressure = true;
+                }
+            }
         }
         let kn = inp.knock[0].max(inp.knock[1]);
+        if kn > 0.005 {
+            // Even a quiet engine makes some noise. Silence means no sensor.
+            self.kn_alive = inp.t;
+            self.kn_seen = true;
+        }
+        self.lost.knock = self.kn_seen && inp.t.saturating_sub(self.kn_alive) > 300_000;
+        self.wb_seen |= inp.wb_ready;
+        self.lost.mixture = self.wb_seen && !inp.wb_ready;
         self.kn_peak = self.kn_peak.max(kn);
         self.kn_floor += (kn - self.kn_floor) * 0.0005;
         self.wb_ok = inp.wb_ready;
@@ -787,7 +901,8 @@ impl Ecu {
             Phase::Phasing | Phase::FirstFire | Phase::Starting | Phase::Running => {
                 if !self.crank.synced() {
                     // Lost crank signal with no trustworthy substitute means engine off.
-                    self.stop();
+                    let last_rpm = sqrtf(2.0 * self.e_mean.max(0.0)) * 9.549_297;
+                    self.stop(if last_rpm > 500.0 { StopReason::CrankLost } else { StopReason::Stalled });
                 }
             }
             _ => {}
@@ -796,6 +911,7 @@ impl Ecu {
         if self.ticks % 20 == 0 {
             self.throttle_loop();
             self.pedal_learn();
+            self.temperature_loop();
         }
 
         // Clear finished jobs, then hand the rest to the pins.
@@ -917,7 +1033,8 @@ impl Ecu {
         self.methods = Methods360::default();
     }
 
-    fn stop(&mut self) {
+    fn stop(&mut self, why: StopReason) {
+        self.stop_reason = why;
         self.jobs = [OutCmd::OFF; N_OUT];
         self.phase = Phase::Stopped;
         self.n_cyl = 0;
@@ -1031,6 +1148,11 @@ impl Ecu {
                 pin.role = AnRole::Rising;
                 pin.conf = 0.8;
             }
+        }
+        if self.lost.pressure {
+            // The wire that carried it is dead, and a start cannot be metered from a guess.
+            self.found = Some(f);
+            return self.refuse(Refusal::NoMap);
         }
         if self.map_pin != NONE && wm.an[self.map_pin as usize].role == AnRole::Map {
             // Already found on an earlier cranking in this key cycle. Wires do not move by themselves.
@@ -1538,6 +1660,28 @@ impl Ecu {
     // Running
     // -----------------------------------------------------------------------
 
+    /// Manifold pressure for this firing. The internal engine's own pressure runs beside the
+    /// sensor all the time and is pulled towards it while the sensor lives. When the sensor
+    /// dies, the internal engine carries on alone from exactly where it was.
+    fn manifold(&mut self, measured: f32, n: f32, u: f32) -> f32 {
+        let dt = (self.now.saturating_sub(self.t_prev_ev)) as f32 * 1.0e-6;
+        if self.model.thr.updates >= 3 && self.phase == Phase::Running && dt < 0.5 {
+            let lo = self.model.v_zero(n).max(0.05);
+            for _ in 0..6 {
+                let pr = self.model.pressure_ratio(self.v_hat, n);
+                let flow_in = self.model.thr_area(u) * psi(pr);
+                let flow_out = self.model.air_mg(self.v_hat, n) * self.n_cyl as f32 * n * (1000.0 / 120.0);
+                self.v_hat = (self.v_hat + self.model.kappa * (flow_in - flow_out) * dt / 6.0).clamp(lo, self.model.v_baro);
+            }
+        }
+        if self.lost.pressure {
+            self.v_hat
+        } else {
+            self.v_hat += 0.2 * (measured - self.v_hat);
+            measured
+        }
+    }
+
     fn run_event(&mut self, prev: usize, w: f32, e: f32, map_v: f32, kn: f32) {
         let rpm = self.rpm();
         let n = rpm / 1000.0;
@@ -1547,6 +1691,11 @@ impl Ecu {
         let cold = self.coldness();
         let u = self.thr_pos;
         let idle_was = self.last_goal_idle;
+        let taught = self.model.air.updates >= 4 && self.model.thr.updates >= 3;
+        if self.lost.pressure && !(self.phase == Phase::Running && taught) {
+            return self.stop(StopReason::PressureUntaught);
+        }
+        let map_v = self.manifold(map_v, n, u);
 
         if self.phase == Phase::Starting {
             self.start_events += 1;
@@ -1591,8 +1740,10 @@ impl Ecu {
         if self.feat_ok[prev] && rpm > 450.0 {
             let x = self.feat_x[prev];
             let nn = self.feat_n[prev];
-            self.model.knock.observe(&self.feat_k[prev], knocked);
-            let r = sq(0.02 * e + 30.0);
+            // Quiet is only evidence if somebody is listening.
+            if !self.lost.knock {
+                self.model.knock.observe(&self.feat_k[prev], knocked);
+            }
             let resid = w - (self.model.tq.w[0] * x - self.model.tq.w[1] - self.model.tq.w[2] * nn - self.model.drag);
             // What one cylinder's fuel is worth and what friction costs were weighed by the
             // fuel-cut tests, with nothing but the engine on the crank. They are not relearned
@@ -1604,7 +1755,6 @@ impl Ecu {
                 let lim = 3.0 * self.model.tq.w[1].max(1.0);
                 self.model.drag = (self.model.drag - 0.02 * resid).clamp(-lim, lim);
             }
-            let _ = r;
             self.x_lp += 0.05 * (x - self.x_lp);
             if let Some(rec) = self.blackbox.get_mut(self.feat_seq[prev]) {
                 rec.outcome = BbOutcome { known: true, work: w, work_pred: self.feat_pred[prev], knocked, lambda: self.lam_meas };
@@ -1656,7 +1806,7 @@ impl Ecu {
 
         // Manifold filling rate, from moments when it is moving.
         let dt = (self.now.saturating_sub(self.t_prev_ev)) as f32 * 1.0e-6;
-        if dt > 0.0 && fabsf(map_v - self.v_prev_ev) > 0.04 && self.model.air.updates >= 3 {
+        if dt > 0.0 && fabsf(map_v - self.v_prev_ev) > 0.04 && self.model.air.updates >= 3 && !self.lost.pressure && !self.lost.throttle {
             let pr = self.model.pressure_ratio(map_v, n);
             let flow_in = self.model.thr_area(u) * psi(pr);
             let flow_out = self.model.air_mg(map_v, n) * nc as f32 * n * (1000.0 / 120.0);
@@ -1670,7 +1820,9 @@ impl Ecu {
         self.t_prev_ev = self.now;
 
         let fuel_mg = ((self.pw_us - self.dead_time_us()).max(0.0)) * self.told.inj_flow;
-        if steady && !self.fuel_cut && self.conf_state == Probe2::Idle {
+        // Nothing is learned from a stand-in: it would only teach the model its own opinion.
+        let honest = !self.lost.pressure && !self.lost.throttle;
+        if steady && honest && !self.fuel_cut && self.conf_state == Probe2::Idle {
             self.win_n += 1.0;
             self.win_v += map_v;
             self.win_nn += n;
@@ -1757,6 +1909,7 @@ impl Ecu {
 
         // --- Limits that do not wait for a plan ---
         let ceiling = self.told.rev_ceiling;
+        let deaf = if self.lost.knock { 6.0 } else { 0.0 };
         if rpm > ceiling - 150.0 {
             self.fuel_cut = true;
         } else if self.fuel_cut && rpm < ceiling - 400.0 && !(pedal < 0.02 && rpm > self.idle_rpm + 700.0) {
@@ -1818,6 +1971,7 @@ impl Ecu {
                 self.adv_base = (Model::adv_ref(n, load_guess) - 10.0).clamp(0.0, 35.0) - self.knock_retard;
                 self.lam_target = if pedal > 0.9 { 0.9 } else { 1.0 - 0.1 * cold };
             }
+            self.adv_base -= deaf;
             self.adv_sent = self.adv_base;
             self.mixture_step(self.lam_target, rpm);
             self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_fuel / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
@@ -1858,7 +2012,7 @@ impl Ecu {
                 lambda_options: 1,
                 e_max: 0.5 * sq((ceiling - 100.0) * 0.104_719_76),
                 p_knock_max: 0.05,
-                adv_cap: (mbt + 2.0).min(knock_cap).min(55.0) - self.knock_retard,
+                adv_cap: (mbt + 2.0).min(knock_cap).min(55.0) - self.knock_retard - deaf,
                 adv_floor: -10.0,
                 reserve: 5.0,
                 throttle_step: (0.06 * self.thr_target).max(0.0015),
@@ -1876,6 +2030,9 @@ impl Ecu {
             // that idle needs, so that there is air in the manifold when the fuel comes back.
             if idle && self.fuel_cut && self.thr_idle > 0.0 {
                 self.thr_target = self.thr_idle;
+            }
+            if self.lost.throttle {
+                self.thr_target = self.probe.wiring.etb.limp;
             }
             self.adv_base = d.action.adv;
             self.lam_target = d.action.lambda;
@@ -2117,6 +2274,7 @@ impl Ecu {
                 break;
             }
         }
+        let lost = pos.is_none();
         let target = self.thr_target.clamp(0.0, 1.0);
         let pre = etb.hold0 + etb.hold1 * etb.limp;
         let ff = if target > etb.limp + 0.005 {
@@ -2132,14 +2290,20 @@ impl Ecu {
                 self.thr_prev = u;
                 self.thr_pos = u;
                 let err = target - u;
-                self.thr_int = (self.thr_int + 60.0 * err * 0.001).clamp(-0.4, 0.4);
+                // Integrate only close to the target. On a big move the integral would wind up and
+                // then hold the plate against its stop long after it should have come off.
+                self.thr_int = if fabsf(err) < 0.06 { (self.thr_int + 60.0 * err * 0.001).clamp(-0.4, 0.4) } else { self.thr_int * 0.97 };
                 self.thr_duty = (ff + 6.0 * err + self.thr_int - 0.06 * vel).clamp(-1.0, 1.0);
             }
             None => {
-                // No position sensor left: drive by the learned spring alone, and say where the model thinks it is.
-                self.thr_pos = target;
-                self.thr_duty = ff.clamp(-1.0, 1.0);
+                // No position sensor left. Let go: the spring holds the throttle at a rest position
+                // that was measured during wake-up, so where it is stays known. Speed is then held
+                // by spark and fuel alone, and the pedal cannot open it.
+                self.thr_pos = etb.limp;
+                self.thr_int = 0.0;
+                self.thr_duty = 0.0;
             }
         }
+        self.lost.throttle = lost;
     }
 }

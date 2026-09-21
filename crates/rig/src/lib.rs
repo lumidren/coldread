@@ -18,6 +18,7 @@ pub fn told_for(spec: &EngineSpec) -> Told {
 }
 
 /// An ECU, a hidden engine, and the wires between them, in one process.
+#[derive(Clone)]
 pub struct Rig {
     pub engine: Engine,
     pub harness: Harness,

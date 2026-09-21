@@ -517,22 +517,56 @@ impl Probe {
         }
         let pin = w.an[w.etb.pins[0] as usize];
         w.etb.limp = pin.frac(pin.v_rest).clamp(0.0, 1.0);
-        // Duty against position, both directions pooled so that friction cancels.
-        let (mut n, mut su, mut sd, mut suu, mut sud) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
-        for k in 0..2 * RAMP_PTS {
-            let u = pin.frac(self.ramp_v[k][w.etb.pins[0] as usize]);
-            if u > w.etb.limp + 0.06 && u < 0.94 {
-                n += 1.0;
-                su += u;
-                sd += self.ramp_duty[k];
-                suu += u * u;
-                sud += u * self.ramp_duty[k];
+        // Duty against position and speed, both directions pooled. The speed term soaks up the
+        // drag of the moving plate, which would otherwise be mistaken for a stronger spring.
+        let track = w.etb.pins[0] as usize;
+        let mut m = [[0.0f32; 4]; 3];
+        let mut n = 0u32;
+        for k in 1..2 * RAMP_PTS - 1 {
+            if k == RAMP_PTS - 1 || k == RAMP_PTS {
+                continue; // the pause between the two ramps
+            }
+            let u = pin.frac(self.ramp_v[k][track]);
+            if u > w.etb.limp + 0.04 && u < 0.95 {
+                let du = 0.5 * (pin.frac(self.ramp_v[k + 1][track]) - pin.frac(self.ramp_v[k - 1][track]));
+                let row = [1.0, u, du];
+                for i in 0..3 {
+                    for j in 0..3 {
+                        m[i][j] += row[i] * row[j];
+                    }
+                    m[i][3] += row[i] * self.ramp_duty[k];
+                }
+                n += 1;
             }
         }
-        let den = n * suu - su * su;
-        if n >= 6.0 && fabsf(den) > 1.0e-6 {
-            w.etb.hold1 = ((n * sud - su * sd) / den).clamp(0.0, 2.0);
-            w.etb.hold0 = ((sd - w.etb.hold1 * su) / n).clamp(-0.2, 0.9);
+        let mut good = n >= 6;
+        for i in 0..3 {
+            m[i][i] += 1.0e-6;
+        }
+        for c in 0..3 {
+            let mut piv = c;
+            for r in c + 1..3 {
+                if fabsf(m[r][c]) > fabsf(m[piv][c]) {
+                    piv = r;
+                }
+            }
+            m.swap(c, piv);
+            if fabsf(m[c][c]) < 1.0e-9 {
+                good = false;
+                break;
+            }
+            for r in 0..3 {
+                if r != c {
+                    let f = m[r][c] / m[c][c];
+                    for j in c..4 {
+                        m[r][j] -= f * m[c][j];
+                    }
+                }
+            }
+        }
+        if good {
+            w.etb.hold0 = (m[0][3] / m[0][0]).clamp(0.0, 0.6);
+            w.etb.hold1 = (m[1][3] / m[1][1]).clamp(0.0, 1.0);
         } else {
             w.etb.hold0 = 0.1;
             w.etb.hold1 = 0.1;
