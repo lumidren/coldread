@@ -1,0 +1,273 @@
+<!doctype html>
+<!-- COLDREAD demo page. Structure only: main.js fills every number from the local server's API. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>COLDREAD</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1>COLDREAD</h1>
+    <p class="tagline">It has never met your engine.</p>
+  </div>
+  <div class="top-meta">
+    <span id="bench-clock" class="bench-clock" hidden></span>
+    <div class="seg" role="group" aria-label="Bench clock speed">
+      <span class="seg-label">Clock</span>
+      <button class="btn" type="button" data-speed="0" aria-pressed="false" aria-label="Pause the bench clock">Pause</button>
+      <button class="btn" type="button" data-speed="1" aria-pressed="false" aria-label="Bench clock at real speed">1×</button>
+      <button class="btn" type="button" data-speed="2" aria-pressed="false" aria-label="Bench clock at twice real speed">2×</button>
+      <button class="btn" type="button" data-speed="4" aria-pressed="false" aria-label="Bench clock at four times real speed">4×</button>
+      <button class="btn" type="button" data-speed="8" aria-pressed="false" aria-label="Bench clock at eight times real speed">8×</button>
+    </div>
+    <span id="link" class="link" role="status" aria-live="polite">Connecting</span>
+    <span class="sim-label" title="No real engine is connected. A separate simulator plays the engine and the ECU only sees its electrical signals.">Simulated engine</span>
+  </div>
+</header>
+
+<main class="console">
+
+  <section class="rail rail-left">
+    <form id="design" class="design" autocomplete="off" aria-labelledby="design-title">
+      <h2 id="design-title" class="eyebrow">Invent an engine</h2>
+      <p class="lede">Make it up. Then hide it. From that moment the ECU gets electrical signals and nothing else.</p>
+
+      <div class="field field-wide">
+        <label for="d-layout">Layout</label>
+        <select id="d-layout" name="layout"></select>
+      </div>
+      <div class="field">
+        <label for="d-cyl_cc">Cylinder size</label>
+        <div class="unit"><input id="d-cyl_cc" name="cyl_cc" type="number" min="40" max="900" step="10" inputmode="numeric"><span>cc</span></div>
+      </div>
+      <div class="field">
+        <label for="d-cr">Compression</label>
+        <div class="unit"><input id="d-cr" name="cr" type="number" min="7" max="13.5" step="0.1" inputmode="decimal"><span>: 1</span></div>
+      </div>
+      <div class="field">
+        <label for="d-wheel_slots">Trigger wheel</label>
+        <div class="unit"><input id="d-wheel_slots" name="wheel_slots" type="number" min="8" max="120" step="1" inputmode="numeric"><span>slots</span></div>
+      </div>
+      <div class="field">
+        <label for="d-wheel_missing">Missing teeth</label>
+        <div class="unit"><input id="d-wheel_missing" name="wheel_missing" type="number" min="0" max="3" step="1" inputmode="numeric"><span>0 to 3</span></div>
+      </div>
+      <div class="field">
+        <label for="d-map_bar">Pressure sensor</label>
+        <select id="d-map_bar" name="map_bar">
+          <option value="1">1 bar</option>
+          <option value="2.5">2.5 bar</option>
+          <option value="3">3 bar</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="d-start_c">Start temperature</label>
+        <div class="unit"><input id="d-start_c" name="start_c" type="number" min="-20" max="95" step="1" inputmode="numeric"><span>°C</span></div>
+      </div>
+      <div class="field">
+        <label for="d-burn">Burn duration</label>
+        <div class="unit"><input id="d-burn" name="burn" type="number" min="35" max="70" step="1" inputmode="numeric" aria-describedby="d-burn-hint"><span>°</span></div>
+        <small id="d-burn-hint">35 to 70. Lower burns faster.</small>
+      </div>
+      <div class="field">
+        <label for="d-octane">Fuel octane</label>
+        <div class="unit"><input id="d-octane" name="octane" type="number" min="87" max="102" step="1" inputmode="numeric"><span>RON</span></div>
+        <small>87 to 102.</small>
+      </div>
+
+      <div class="checks field-wide">
+        <label class="check"><input id="d-cam" name="cam" type="checkbox"><span>Cam sensor</span></label>
+        <label class="check"><input id="d-turbo" name="turbo" type="checkbox"><span>Turbo</span></label>
+        <label class="check" title="Adds an oil pressure sender, a battery-voltage wire, a fan relay and a clutch switch to the loom."><input id="d-extras" name="extras" type="checkbox"><span>Extras on the loom</span></label>
+      </div>
+
+      <div class="shuffle field-wide">
+        <label class="check"><input id="d-shuffle" name="shuffle" type="checkbox"><span>Shuffle wires</span></label>
+        <div class="field seed">
+          <label for="d-seed">Seed</label>
+          <input id="d-seed" name="seed" type="number" min="0" step="1" inputmode="numeric">
+        </div>
+      </div>
+      <p id="design-note" class="note field-wide" role="status" aria-live="polite"></p>
+    </form>
+
+    <div id="wake" class="wake" hidden>
+      <p id="design-chip" class="you-hid" hidden></p>
+      <h2 class="eyebrow">Wake-up order</h2>
+      <ol id="steps" class="steps"></ol>
+      <h2 class="eyebrow log-title">The ECU, in its own words</h2>
+      <div id="log" class="log" role="log" aria-live="polite" tabindex="0" aria-label="ECU narration"></div>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="What the ECU believes the engine is">
+    <canvas id="engine" tabindex="0" aria-label="3D engine. Fog where the ECU is unsure, solid where it is sure. Drag or use the arrow keys to turn, wheel or plus and minus to zoom."></canvas>
+    <div id="tags" class="tags" aria-hidden="true"></div>
+    <div class="stage-head">
+      <p class="eyebrow">What the ECU believes</p>
+      <h2 id="headline">Waiting for the server</h2>
+      <p id="subline"></p>
+    </div>
+    <div id="certs" class="certs" hidden>
+      <p class="eyebrow">Certainty</p>
+      <dl id="cert-list"></dl>
+    </div>
+    <div class="stage-foot">
+      <p id="caption"></p>
+      <p id="motion-note"></p>
+    </div>
+    <p class="stage-hint" aria-hidden="true">Drag to turn. Wheel to zoom.</p>
+    <div id="refusal" class="refusal" role="status" aria-live="polite" hidden>
+      <p class="refusal-label">Refused</p>
+      <p id="refusal-words" class="refusal-words"></p>
+      <p class="refusal-note">It stopped here on purpose. <span id="refusal-code"></span></p>
+    </div>
+    <p id="no-gl" class="no-gl" hidden>This view needs WebGL2, which this browser does not offer. Everything else on the page still works.</p>
+  </section>
+
+  <section class="controls" aria-label="Bench controls">
+    <button id="btn-hide" class="btn btn-primary" type="button">Hide</button>
+    <button id="btn-crank" class="btn btn-primary" type="button" aria-pressed="false">Crank</button>
+    <div class="pedal">
+      <label for="pedal">Pedal</label>
+      <input id="pedal" type="range" min="0" max="100" step="1" value="0">
+      <output id="pedal-out" for="pedal">0 %</output>
+    </div>
+    <button id="btn-gear" class="btn" type="button" aria-pressed="false">In gear</button>
+    <div class="controls-end">
+      <button id="btn-reveal" class="btn" type="button">Reveal</button>
+      <button id="btn-reset" class="btn" type="button">Reset</button>
+    </div>
+  </section>
+
+  <section class="rail rail-right loom" aria-labelledby="loom-title">
+    <div class="loom-head">
+      <h2 id="loom-title" class="eyebrow">The loom</h2>
+      <p id="loom-count" class="loom-count"></p>
+    </div>
+    <p id="loom-hint" class="loom-hint"></p>
+    <div class="loom-body">
+      <div class="ecu-box" aria-hidden="true"><span>ECU</span></div>
+      <div class="loom-group">
+        <h3>Outputs</h3>
+        <ul id="loom-out" class="wires"></ul>
+      </div>
+      <div class="loom-group">
+        <h3>Analogue inputs</h3>
+        <ul id="loom-an" class="wires"></ul>
+      </div>
+      <div class="loom-group">
+        <h3>Digital inputs</h3>
+        <ul id="loom-din" class="wires"></ul>
+      </div>
+      <div class="loom-group">
+        <h3>Keyed plugs</h3>
+        <ul id="loom-keyed" class="wires"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="futures" aria-labelledby="fan-title">
+    <div class="fan-pane">
+      <div class="pane-head">
+        <h2 id="fan-title" class="eyebrow">Futures before the spark</h2>
+        <p id="fan-status" class="pane-status"></p>
+      </div>
+      <div class="fan-box">
+        <canvas id="fan" role="img" aria-label="No decision to show yet."></canvas>
+        <p id="fan-empty" class="fan-empty"></p>
+      </div>
+      <div class="fan-foot">
+        <p id="fan-legend" class="fan-legend"></p>
+        <div class="budget">
+          <div class="budget-bar" aria-hidden="true"><span id="budget-fill"></span></div>
+          <p id="budget-text"></p>
+        </div>
+      </div>
+      <div class="scrub">
+        <label for="scrub">Black box</label>
+        <input id="scrub" type="range" min="0" max="0" step="1" value="0" disabled>
+        <output id="scrub-out" for="scrub"></output>
+        <button id="btn-live" class="btn" type="button" aria-pressed="true">Live</button>
+      </div>
+    </div>
+    <div class="why-pane">
+      <div class="pane-head">
+        <h2 class="eyebrow">Why this one?</h2>
+        <p id="why-status" class="pane-status"></p>
+      </div>
+      <p id="why-text" class="why-text"></p>
+      <dl id="why-facts" class="facts"></dl>
+    </div>
+  </section>
+
+</main>
+
+<section id="instruments" class="instruments" aria-label="Live instruments" hidden>
+  <div class="inst inst-live">
+    <h2 class="eyebrow">Live</h2>
+    <div class="big-read">
+      <span id="r-rpm" class="big-num">–</span><span class="big-unit">rpm</span>
+    </div>
+    <dl id="readouts" class="facts facts-grid"></dl>
+  </div>
+  <div class="inst inst-trace">
+    <div class="pane-head">
+      <h2 class="eyebrow">Last minute on the bench</h2>
+      <p id="trace-status" class="pane-status"></p>
+    </div>
+    <canvas id="trace" role="img" aria-label="Chart of speed, mixture, spark advance and throttle."></canvas>
+  </div>
+  <div class="inst inst-model">
+    <h2 class="eyebrow">The engine inside the ECU</h2>
+    <dl id="model-certs" class="bars"></dl>
+    <dl id="model-facts" class="facts"></dl>
+  </div>
+  <div class="inst inst-safety">
+    <div>
+      <h2 class="eyebrow">Safety core</h2>
+      <p id="safety-hold" class="hold"></p>
+      <dl id="safety-facts" class="facts"></dl>
+    </div>
+    <div class="turns">
+      <h2 class="eyebrow">Telling the two turns apart</h2>
+      <ul id="methods" class="methods"></ul>
+      <dl id="methods-facts" class="facts"></dl>
+    </div>
+  </div>
+</section>
+
+<section id="reveal" class="reveal" aria-labelledby="reveal-title" hidden>
+  <div class="reveal-head">
+    <h2 id="reveal-title" class="eyebrow">Reveal</h2>
+    <p id="reveal-outcome" class="reveal-outcome"></p>
+    <p id="reveal-label" class="reveal-label"></p>
+  </div>
+  <ul id="reveal-wrong" class="reveal-wrong"></ul>
+  <div class="reveal-body">
+    <table class="truth">
+      <thead><tr><th scope="col">What</th><th scope="col">Believed</th><th scope="col">Actual</th><th scope="col" class="mark-col">Match</th></tr></thead>
+      <tbody id="reveal-rows"></tbody>
+    </table>
+    <div class="reveal-side">
+      <h3 class="eyebrow">The engine's own account</h3>
+      <dl id="reveal-engine" class="facts"></dl>
+      <h3 class="eyebrow">Counted inside the engine</h3>
+      <dl id="reveal-counters" class="facts"></dl>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>Everything on this page is computed live by a local server. The engine is simulated. Nothing has run on a real engine.</p>
+</footer>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
