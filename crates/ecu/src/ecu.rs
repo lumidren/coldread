@@ -30,6 +30,10 @@ pub const FIRST_FIRE_MAX_3SIGMA: f32 = 16.0;
 /// Coarse bins of the manifold pressure profile over 720 degrees.
 const MAP_BINS: usize = 48;
 const NONE: u8 = 255;
+/// The wall-film correction may move a pulse no further than this from the plain one. The film
+/// is a guess on an unknown engine, and a wrong guess must not be able to stall it.
+const FILM_LO: f32 = 0.6;
+const FILM_HI: f32 = 2.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
@@ -249,6 +253,12 @@ pub struct Ecu {
     /// Fuel per cylinder per volt of manifold pressure, mg/V. The one-number air model used until the real one has data.
     pub fuel_per_volt: f32,
     fpv_start: f32,
+    ev_map: [f32; MAX_CYL],
+    /// First fire: fuel on the port wall of the one fuelled cylinder, and the charge it was
+    /// given when it first lit, mg.
+    ff_film: f32,
+    ff_charge: f32,
+    ff_lit: f32,
     mix_t: Micros,
     pub adv_base: f32,
     pub adv_sent: f32,
@@ -360,6 +370,8 @@ pub struct Ecu {
     /// idling, steady, model agrees with the mixture sensor.
     pub ready_flags: u8,
     bad_trim: u16,
+    cut_t: Micros,
+    off_t: Micros,
 }
 
 fn ntc_celsius(r: f32) -> f32 {
@@ -461,6 +473,10 @@ impl Ecu {
             pw_us: 0.0,
             fuel_per_volt: 0.0,
             fpv_start: 0.0,
+            ev_map: [0.0; MAX_CYL],
+            ff_film: 0.0,
+            ff_charge: 0.0,
+            ff_lit: 0.0,
             mix_t: 0,
             adv_base: -10.0,
             adv_sent: -10.0,
@@ -560,6 +576,8 @@ impl Ecu {
             t_known: false,
             ready_flags: 0,
             bad_trim: 0,
+            cut_t: 0,
+            off_t: 0,
         }
     }
 
@@ -762,7 +780,24 @@ impl Ecu {
     }
     /// Share of injected fuel that lands on the port wall. More when the engine is cold.
     fn film_x(&self) -> f32 {
-        (self.model.film_x * (1.0 + self.coldness())).min(0.7)
+        self.model.film_x * (1.0 + 0.5 * self.coldness())
+    }
+    /// How long that film takes to evaporate, seconds. Petrol dries off a cold port several
+    /// times slower than off a warm one.
+    fn film_tau(&self) -> f32 {
+        self.model.film_tau * (1.0 + 2.0 * self.coldness())
+    }
+    /// Pulse width that puts `want` mg of fuel into the cylinder. Part of every pulse lands on
+    /// the port wall, and part of what is already there evaporates into this charge.
+    fn pulse_for(&self, want: f32, rpm: f32) -> f32 {
+        let k_ev = 1.0 - expf(-(120.0 / rpm.max(100.0)) / self.film_tau());
+        let inject = ((want - self.film * k_ev) / (1.0 - self.film_x())).clamp(FILM_LO * want, FILM_HI * want);
+        (self.dead_time_us() + inject / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32)
+    }
+    /// Manifold pressure averaged over the last whole cycle.
+    fn map_mean(&self) -> f32 {
+        let n = self.n_cyl.max(1);
+        self.ev_map[..n].iter().sum::<f32>() / n as f32
     }
     fn dead_time_us(&self) -> f32 {
         550.0 + 70.0 * (14.0 - self.vb_f).clamp(-2.0, 6.0)
@@ -1207,8 +1242,11 @@ impl Ecu {
         let air_cap = self.told.inj_flow * 1.0e6 * 0.8 * (120.0 / self.told.rev_ceiling) * self.told.afr_stoich * 0.85;
         let a_full = air_cap * n as f32 * self.told.rev_ceiling / 120.0 / 0.4;
         self.model.thr.set_prior([0.0, 0.15 * a_full, 0.85 * a_full], [sq(0.02 * a_full), sq(0.3 * a_full), sq(0.8 * a_full)]);
+        // At idle only one pressure is ever seen, so slope and offset cannot be told apart there.
+        // Physics breaks the tie: a pressure sensor reads near zero volts at zero pressure, so the
+        // offset is kept small and the slope takes the correction.
         let k = air_cap / v_baro;
-        self.model.air.set_prior([0.6 * k, 0.0, 0.0, 0.0], [sq(0.5 * k), sq(0.06 * k), sq(0.15 * air_cap), sq(0.05 * air_cap)]);
+        self.model.air.set_prior([0.6 * k, 0.0, 0.0, 0.0], [sq(0.5 * k), sq(0.06 * k), sq(0.05 * air_cap), sq(0.03 * air_cap)]);
         self.model.kappa = v_baro / (n as f32 * air_cap);
         self.idle_rpm = (2400.0 / powf(n as f32, 0.7)).clamp(800.0, 1600.0);
         self.phase = Phase::Phasing;
@@ -1476,6 +1514,7 @@ impl Ecu {
         let map_v = if self.map_n > 0.0 { self.map_sum / self.map_n } else { self.map_v() };
         self.map_sum = 0.0;
         self.map_n = 0.0;
+        self.ev_map[s] = map_v;
         let kn = self.kn_peak;
         self.kn_peak = 0.0;
         self.e_mean += (e - self.e_mean) * if self.e_mean == 0.0 { 1.0 } else { 0.1 };
@@ -1508,6 +1547,10 @@ impl Ecu {
             }
             Phase::FirstFire => {
                 self.ff_cycles += 1;
+                let inj = (self.ff_pw - self.dead_time_us()).max(0.0) * self.told.inj_flow;
+                let k_ev = 1.0 - expf(-(120.0 / self.rpm().max(100.0)) / self.film_tau());
+                self.ff_charge = (1.0 - self.film_x()) * inj + self.ff_film * k_ev;
+                self.ff_film += self.film_x() * inj - self.ff_film * k_ev;
                 if !self.ff_hit_this_cycle {
                     self.ff_pw *= 1.3;
                 }
@@ -1516,10 +1559,10 @@ impl Ecu {
                     self.refuse(Refusal::NoFire);
                 }
             }
-            Phase::Running => {
+            Phase::Starting | Phase::Running => {
                 // Wall film bookkeeping, once per cycle.
                 let t_cyc = 120.0 / self.rpm().max(100.0);
-                let k_ev = 1.0 - expf(-t_cyc / self.model.film_tau);
+                let k_ev = 1.0 - expf(-t_cyc / self.film_tau());
                 let inj = if self.fuel_cut { 0.0 } else { ((self.pw_us - self.dead_time_us()).max(0.0)) * self.told.inj_flow };
                 self.film += self.film_x() * inj - self.film * k_ev;
                 self.film = self.film.max(0.0);
@@ -1627,6 +1670,10 @@ impl Ecu {
         self.ff_cycles = 0;
         self.ff_hits = [0; MAX_CYL];
         self.ff_hit_this_cycle = false;
+        self.ff_film = 0.0;
+        self.ff_charge = 0.0;
+        self.ff_lit = 0.0;
+        self.film = 0.0;
         self.phase = Phase::FirstFire;
     }
 
@@ -1636,18 +1683,22 @@ impl Ecu {
         if gain > (6.0 * self.w_base_sq[prev]).max(0.5 * self.e_mean.min(2000.0)) {
             self.ff_hits[prev] = self.ff_hits[prev].saturating_add(1);
             self.ff_hit_this_cycle = true;
+            if self.ff_lit == 0.0 {
+                self.ff_lit = self.ff_charge.max(1.0e-4);
+            }
             if self.ff_hits[prev] >= 2 {
                 let o = self.probe.wiring.inj[0];
                 self.inj_of[prev] = o;
                 self.inj_conf[prev] = 0.9;
                 self.methods.test_fire = true;
-                // The pulse that lit it, per volt of manifold pressure at the time, is the first
-                // air model: fuel follows pressure from here on. It had a little help from fuel
-                // left on the port wall by the pulses before it, so start slightly under it.
-                let v = self.map_v().max(0.3);
-                self.fuel_per_volt = 0.75 * (self.ff_pw - self.dead_time_us()).max(0.0) * self.told.inj_flow / v;
+                // The charge grew by a third each cycle until it lit. Petrol lights at the lean end
+                // somewhere between 1.6 and 1.25 times the air it needs, so the charge that lit was
+                // near 1.4. That is the first measurement of how much air this cylinder takes, and
+                // per volt of manifold pressure it is the first air model: fuel follows pressure.
+                let v = self.map_mean().max(0.3);
+                self.fuel_per_volt = 1.4 * self.ff_lit / v;
                 self.fpv_start = self.fuel_per_volt;
-                self.pw_us = self.dead_time_us() + self.fuel_per_volt * v / self.told.inj_flow;
+                self.pw_us = self.pulse_for(self.fuel_per_volt * v, self.rpm());
                 self.adv_base = -self.late_deg;
                 self.adv_sent = self.adv_base;
                 self.start_events = 0;
@@ -1712,7 +1763,7 @@ impl Ecu {
             } else {
                 self.run_events = 0;
             }
-            self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_v / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
+            self.pw_us = self.pulse_for(self.fuel_per_volt * self.map_mean(), rpm);
             if self.run_events > 12 * nc as u64 {
                 self.phase = Phase::Running;
                 self.run_events = 0;
@@ -1974,7 +2025,7 @@ impl Ecu {
             self.adv_base -= deaf;
             self.adv_sent = self.adv_base;
             self.mixture_step(self.lam_target, rpm);
-            self.pw_us = (self.dead_time_us() + self.fuel_per_volt * map_fuel / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
+            self.pw_us = self.pulse_for(self.fuel_per_volt * map_fuel, rpm);
             // The futures engine takes over only when its model has been taught at this point, the
             // fuel-cut tests have put numbers on torque and friction, and the model's air agrees
             // with what the mixture sensor implies right now.
@@ -1992,6 +2043,7 @@ impl Ecu {
                 | (agrees as u8) << 7;
             if ready && self.confirmed && idle && steady && agrees {
                 self.mode = ControlMode::Futures;
+                self.off_t = self.now;
                 self.trim = (implied / air).clamp(0.8, 1.25);
                 self.bad_trim = 0;
                 self.futures.last_safe = Action { throttle: self.thr_target, adv: self.adv_base, lambda: self.lam_target };
@@ -2022,7 +2074,14 @@ impl Ecu {
             let s = State { e, v: map_v };
             let d = self.futures.plan(&self.model, &s, &hold, &goal);
             // No idle needs more than a third of the throttle. Past that the plan is not believed.
-            self.thr_target = if pedal > 0.95 { 1.0 } else if idle { d.action.throttle.min(0.33) } else { d.action.throttle };
+            // And whatever the model says, more pedal means more throttle than idle needs.
+            self.thr_target = if pedal > 0.95 {
+                1.0
+            } else if idle {
+                d.action.throttle.min(0.33)
+            } else {
+                d.action.throttle.max(self.thr_idle + 0.12 * pedal)
+            };
             if idle && steady && !self.fuel_cut {
                 self.thr_idle += 0.02 * (self.thr_target - self.thr_idle);
             }
@@ -2039,23 +2098,33 @@ impl Ecu {
             self.adv_sent = (self.adv_base + 1.5 * self.dither_sign).clamp(goal.adv_floor, goal.adv_cap.max(goal.adv_floor));
 
             // Fuel from the model's air, trimmed slowly by the wideband if it is there.
-            if self.wb_ok && !self.fuel_cut && (0.6..1.6).contains(&self.lam_meas) {
+            if self.fuel_cut {
+                self.cut_t = self.now;
+            }
+            let believable = self.wb_ok && self.now.saturating_sub(self.cut_t) > 1_000_000;
+            let r = self.lam_meas / self.lam_target;
+            if believable {
                 self.trim = (self.trim * (1.0 + 0.004 * (self.lam_meas - self.lam_target).clamp(-0.2, 0.2))).clamp(0.6, 1.6);
             }
-            // If the trim has to work this hard, the model's air is wrong here. Stand the futures
-            // engine down and go back to plain loops until the model agrees with the sensor again.
+            // A mixture that is plainly wrong for longer than exhaust takes to reach the sensor, or
+            // a trim that has to work very hard, both mean the model's air is wrong here. Stand the
+            // futures engine down at once, take the fuel the sensor implies, and go back to plain
+            // loops until the model agrees with the sensor again.
+            if !(believable && !(0.78..=1.3).contains(&r)) {
+                self.off_t = self.now;
+            }
+            let wrong_s = self.now.saturating_sub(self.off_t) as f32 * 1.0e-6;
             self.bad_trim = if !(0.72..=1.38).contains(&self.trim) { self.bad_trim + 1 } else { 0 };
-            if self.bad_trim as usize > 12 * nc {
+            if wrong_s > 4.0 * 120.0 / rpm.max(200.0) + 0.2 || self.bad_trim as usize > 12 * nc {
                 self.mode = ControlMode::Bootstrap;
                 self.model_rejects += 1;
-                self.fuel_per_volt = fuel_mg / map_v.max(0.2);
+                self.fuel_per_volt = fuel_mg * r.clamp(0.5, 1.8) / self.map_mean().max(0.2);
+                self.fpv_start = self.fuel_per_volt;
+                self.mix_t = self.now;
                 self.bad_trim = 0;
             }
             let want = air_now / (self.told.afr_stoich * self.lam_target) * self.trim;
-            let t_cyc = 120.0 / rpm.max(100.0);
-            let k_ev = 1.0 - expf(-t_cyc / self.model.film_tau);
-            let inject = ((want - self.film * k_ev) / (1.0 - self.film_x())).clamp(0.3 * want, 2.5 * want);
-            self.pw_us = (self.dead_time_us() + inject / self.told.inj_flow).clamp(0.0, pins::INJ_MAX_ON_US as f32);
+            self.pw_us = self.pulse_for(want, rpm);
 
             let seq = self.blackbox.push(Record {
                 seq: 0,

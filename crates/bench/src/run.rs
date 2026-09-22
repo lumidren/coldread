@@ -131,6 +131,28 @@ pub struct RunResult {
     pub engine_s: f64,
 }
 
+/// CR_TRACE="from,to,step" (seconds) prints what is happening inside a run.
+fn trace(rig: &Rig) {
+    static WINDOW: std::sync::OnceLock<Option<[f64; 3]>> = std::sync::OnceLock::new();
+    let w = WINDOW.get_or_init(|| {
+        let v: Vec<f64> = std::env::var("CR_TRACE").ok()?.split(',').filter_map(|x| x.parse().ok()).collect();
+        (v.len() == 3).then(|| [v[0], v[1], v[2]])
+    });
+    let Some([from, to, step]) = *w else { return };
+    let ticks = (step / 50.0e-6).round().max(1.0) as u64;
+    let t = rig.time_s();
+    if t < from || t > to || (rig.last_in.t / 50) % ticks != 0 {
+        return;
+    }
+    let (e, x) = (&rig.ecu, rig.engine.truth());
+    let c = x.counters;
+    println!(
+        "t {:6.2} {:?}/{:?} rpm {:5.0}>{:4.0} map {:5.1} v {:.2}~{:.2} thr {:.3}>{:.3} adv {:5.1} pw {:5.0} lam {:.2}/{:.2} (true {:.2}) cut {} ped {:.2} trim {:.2} drag {:5.0} Tind {:6.1} burn {} mis {} hold {:?} cuts {}",
+        t, e.phase, e.mode, x.rpm, e.idle_now, x.map_pa / 1000.0, rig.last_in.an_v[e.map_pin.min(11) as usize], e.v_hat, x.throttle, e.thr_target, e.adv_sent, e.pw_us, e.lam_meas, e.lam_target, x.lambda_exh, e.fuel_cut as u8,
+        e.pedal(), e.trim, e.model.drag, x.torque_ind, c.burns, c.misfires, rig.safety.hold(true), rig.safety.trips.held_cuts
+    );
+}
+
 /// Wake, start, settle, drive.
 pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let label = spec.label.clone();
@@ -152,6 +174,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     // Phase A: wake and start.
     loop {
         rig.tick();
+        trace(&rig);
         let t = rig.time_s();
         let e = &rig.ecu;
         if t_wires.is_none() && e.phase != Phase::Electrical {
@@ -194,6 +217,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         for k in 0..n {
             load.apply(rig, gear);
             rig.tick();
+            trace(rig);
             if confirmed.is_none() && rig.ecu.confirmed {
                 *confirmed = Some(rig.time_s());
             }

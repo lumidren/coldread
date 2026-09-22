@@ -411,6 +411,11 @@ fn budget(a: &Args) {
 fn main() {
     let a = args();
     match a.cmd.as_str() {
+        "one" => {
+            // One Level 2 engine, for a look inside: CR_TRACE=30,50,0.1 coldread-bench one --n 10
+            let seed = a.n.unwrap_or(0) as u64;
+            println!("{}", start_job((seed, Level::Two, if seed % 2 == 0 { 20.0 } else { 85.0 }, true)));
+        }
         "budget" => budget(&a),
         "loss" => {
             let n = a.n.unwrap_or(48);
@@ -424,7 +429,7 @@ fn main() {
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss [--n N] [--threads 4] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss|one [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }
