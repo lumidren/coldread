@@ -257,6 +257,9 @@ pub struct Ecu {
     pub fuel_per_volt: f32,
     fpv_start: f32,
     ev_map: [f32; MAX_CYL],
+    /// Manifold volts when each slot's intake closed, and that slot's next closing, in cycles.
+    fill_v: [f32; MAX_CYL],
+    fill_cycle: [u64; MAX_CYL],
     /// First fire: fuel on the port wall of the one fuelled cylinder, and the charge it was
     /// given when it first lit, mg.
     ff_film: f32,
@@ -484,6 +487,8 @@ impl Ecu {
             fuel_per_volt: 0.0,
             fpv_start: 0.0,
             ev_map: [0.0; MAX_CYL],
+            fill_v: [0.0; MAX_CYL],
+            fill_cycle: [0; MAX_CYL],
             ff_film: 0.0,
             ff_charge: 0.0,
             ff_lit: 0.0,
@@ -850,9 +855,14 @@ impl Ecu {
             wobble,
         });
     }
-    /// Manifold pressure averaged over the last whole cycle.
+    /// Manifold pressure that filled the cylinders over the last cycle. With one to three
+    /// cylinders the pressure swings far within each cycle, and what counts is its value when
+    /// each cylinder's own intake closes; with more, the average is the same thing.
     fn map_mean(&self) -> f32 {
         let n = self.n_cyl.max(1);
+        if n <= 3 && !self.lost.pressure && self.fill_v[..n].iter().all(|&v| v > 0.0) {
+            return self.fill_v[..n].iter().sum::<f32>() / n as f32;
+        }
         self.ev_map[..n].iter().sum::<f32>() / n as f32
     }
     fn dead_time_us(&self) -> f32 {
@@ -1347,6 +1357,18 @@ impl Ecu {
             let b = b.min(MAP_BINS - 1);
             self.map_prof[b] += self.an_f[self.map_pin as usize];
             self.map_prof_n[b] += 1.0;
+        }
+        if self.n_cyl <= 3 && self.map_pin != NONE {
+            // Intake valves close a little after bottom dead centre: about 560 degrees after firing.
+            let pos = self.crank.abs_slot as f64;
+            for s in 0..self.n_cyl {
+                let x = self.slot_x[s] + 560.0 / self.crank.pitch() as f64;
+                let c = ((pos - x) / self.cyc_len).max(0.0) as u64;
+                if c != self.fill_cycle[s] {
+                    self.fill_cycle[s] = c;
+                    self.fill_v[s] = self.an_f[self.map_pin as usize];
+                }
+            }
         }
         self.events();
         self.arm();
@@ -1934,6 +1956,7 @@ impl Ecu {
         let steady = self.steady >= 5;
         // Where the manifold pulses hard, fuel is metered on the cycle's mean pressure.
         let map_fuel = if self.map_swing > 0.1 && self.map_cycle > 0.0 { self.map_cycle } else { map_v };
+        let map_plain = if nc <= 3 { self.map_mean() } else { map_fuel };
 
         // Manifold filling rate, from moments when it is moving.
         let dt = (self.now.saturating_sub(self.t_prev_ev)) as f32 * 1.0e-6;
@@ -2105,11 +2128,11 @@ impl Ecu {
             self.adv_base -= deaf;
             self.adv_sent = self.adv_base;
             self.mixture_step(self.lam_target, rpm);
-            self.pw_us = self.pulse_for(self.fuel_per_volt * map_fuel, rpm);
+            self.pw_us = self.pulse_for(self.fuel_per_volt * map_plain, rpm);
             // The futures engine takes over only when its model has been taught at this point, the
             // fuel-cut tests have put numbers on torque and friction, and the model's air agrees
             // with what the mixture sensor implies right now.
-            let air = self.model.air_mg(map_v, n).max(1.0e-3);
+            let air = self.model.air_mg(map_fuel, n).max(1.0e-3);
             let implied = fuel_mg * self.told.afr_stoich * if self.wb_ok { self.lam_meas } else { self.lam_target };
             let agrees = fabsf(air / implied.max(1.0e-3) - 1.0) < 0.12;
             let ready = self.model.air.updates >= 4 && self.model.thr.updates >= 3 && self.tq_ready && self.model.tq.w[0] > 0.0;
