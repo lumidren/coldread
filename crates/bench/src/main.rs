@@ -8,6 +8,7 @@
 //! stopped and resumed: finished engines are not run again), then a summary file.
 //! All engines are simulated. The sealed set is not reachable from these commands.
 
+mod doctor;
 mod loss;
 mod run;
 mod stats;
@@ -89,6 +90,15 @@ fn pool<J: Send + 'static>(name: &str, out: &Path, threads: usize, jobs: Vec<(St
     fs::write(&done_file, lines.join("\n") + "\n").unwrap();
     let _ = fs::remove_file(&part);
     lines
+}
+
+/// Engines 0 to n-1, or the ones named in CR_SEEDS=0,3,7.
+fn seeds(n: usize) -> Vec<(String, u64)> {
+    let list: Vec<u64> = match std::env::var("CR_SEEDS") {
+        Ok(v) => v.split(',').filter_map(|x| x.parse().ok()).collect(),
+        Err(_) => (0..n as u64).collect(),
+    };
+    list.into_iter().map(|s| (format!("{s:05}"), s)).collect()
 }
 
 fn f(line: &str, key: &str) -> Option<f64> {
@@ -276,7 +286,7 @@ fn identify_job(seed: u64) -> String {
 
 fn identify(a: &Args) {
     let n = a.n.unwrap_or(240);
-    let jobs: Vec<(String, u64)> = (0..n as u64).map(|s| (format!("{s:05}"), s)).collect();
+    let jobs = seeds(n);
     let lines = pool("identify", &a.out, a.threads, jobs, identify_job);
     // Group by cylinder count.
     let mut by: BTreeMap<u32, Vec<&String>> = BTreeMap::new();
@@ -417,9 +427,17 @@ fn main() {
             println!("{}", start_job((seed, Level::Two, if seed % 2 == 0 { 20.0 } else { 85.0 }, true)));
         }
         "budget" => budget(&a),
+        "doctor" => {
+            let n = a.n.unwrap_or(48);
+            let jobs = seeds(n);
+            let lines = pool("doctor", &a.out, a.threads, jobs, doctor::job);
+            let cmd = format!("cargo run --offline --release -p coldread-bench -- doctor --n {n}");
+            fs::write(a.out.join("doctor.json"), doctor::summary(&lines, &cmd) + "\n").unwrap();
+            println!("wrote {}", a.out.join("doctor.json").display());
+        }
         "loss" => {
             let n = a.n.unwrap_or(48);
-            let jobs: Vec<(String, u64)> = (0..n as u64).map(|s| (format!("{s:05}"), s)).collect();
+            let jobs = seeds(n);
             let lines = pool("loss", &a.out, a.threads, jobs, loss::job);
             let cmd = format!("cargo run --offline --release -p coldread-bench -- loss --n {n}");
             fs::write(a.out.join("loss.json"), loss::summary(&lines, &cmd) + "\n").unwrap();
@@ -429,7 +447,7 @@ fn main() {
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss|one [--n N] [--threads 4] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss|doctor|one [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }

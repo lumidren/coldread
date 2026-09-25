@@ -16,6 +16,7 @@
 
 use crate::blackbox::{Belief, BlackBox, Outcome as BbOutcome, Record};
 use crate::crank::{Crank, CrankFault, CrankState, Tooth};
+use crate::doctor::{Doctor, Firing};
 use crate::futures::{Decision, Futures, Goal};
 use crate::math::sq;
 use crate::model::{mixture_torque, psi, Action, KnockBelief, Model, State};
@@ -186,6 +187,8 @@ pub struct Ecu {
     // Roles.
     pub map_pin: u8,
     pub tps_pin: [u8; 2],
+    /// Milliseconds for which the two throttle tracks have disagreed.
+    tps_apart: u16,
     pub pedal_pin: [u8; 4],
     ped_span: [f32; 4],
     ped_ratio: f32,
@@ -354,6 +357,12 @@ pub struct Ecu {
     /// Times the futures engine was taken off duty because its model disagreed with the mixture sensor.
     pub model_rejects: u32,
     pub lost: Lost,
+    pub doctor: Doctor,
+    /// The air and throttle models as they were when the doctor began to watch.
+    doc_air: [f32; 4],
+    doc_thr: [f32; 3],
+    doc_quiet: bool,
+    kept_n: usize,
     pub stop_reason: StopReason,
     /// Manifold pressure as the internal engine sees it, sensor volts. Runs all the time.
     pub v_hat: f32,
@@ -414,6 +423,7 @@ impl Ecu {
             crank_vb_max: 0.0,
             map_pin: NONE,
             tps_pin: [NONE; 2],
+            tps_apart: 0,
             pedal_pin: [NONE; 4],
             ped_span: [0.0; 4],
             ped_ratio: 0.0,
@@ -564,6 +574,11 @@ impl Ecu {
             win_air_n: 0.0,
             model_rejects: 0,
             lost: Lost { pressure: false, throttle: false, mixture: false, knock: false, temperature: false },
+            doctor: Doctor::new(0),
+            doc_air: [0.0; 4],
+            doc_thr: [0.0; 3],
+            doc_quiet: false,
+            kept_n: 0,
             stop_reason: StopReason::None,
             v_hat: 0.0,
             map_bad: 0,
@@ -794,6 +809,47 @@ impl Ecu {
         let inject = ((want - self.film * k_ev) / (1.0 - self.film_x())).clamp(FILM_LO * want, FILM_HI * want);
         (self.dead_time_us() + inject / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32)
     }
+    /// A name for the cylinder in this firing slot that survives a restart: the number of the coil
+    /// that fires it.
+    pub fn cyl_id(&self, slot: usize) -> usize {
+        let w = &self.probe.wiring;
+        let o = self.coil_of[slot];
+        (0..w.n_coil as usize).find(|&ci| w.coil[ci] == o).unwrap_or(slot)
+    }
+    /// Tell the doctor about one firing.
+    fn consult(&mut self, prev: usize, w: f32, n: f32, map_v: f32, u: f32, fuel_mg: f32, quiet: bool, wobble: bool) {
+        self.doc_quiet = quiet && !wobble;
+        if quiet && self.doctor.fresh() {
+            self.doc_air = self.model.air.w;
+            self.doc_thr = self.model.thr.w;
+        }
+        let x = Model::air_x(map_v, n);
+        let mut air_then = 0.0;
+        for i in 0..4 {
+            air_then += self.doc_air[i] * x[i];
+        }
+        let thr_then = (self.doc_thr[0] + self.doc_thr[1] * u + self.doc_thr[2] * u * u) * psi(self.model.pressure_ratio(map_v, n));
+        let an = &self.probe.wiring.an;
+        let tracks = match self.tps_pin {
+            [a, b] if a != NONE && b != NONE => an[a as usize].frac(self.an_f[a as usize]) - an[b as usize].frac(self.an_f[b as usize]),
+            _ => f32::NAN,
+        };
+        self.doctor.on_firing(&Firing {
+            slot: self.cyl_id(prev),
+            last: prev + 1 == self.n_cyl,
+            work: w,
+            worth: self.model.tq.w[0] * self.feat_x0[prev],
+            fuel_mg,
+            air_implied: self.lam_meas * self.told.afr_stoich * fuel_mg,
+            air_then,
+            flow_then: air_then * self.n_cyl as f32 * n * (1000.0 / 120.0),
+            throttle_then: thr_then,
+            speed: n,
+            tracks,
+            quiet,
+            wobble,
+        });
+    }
     /// Manifold pressure averaged over the last whole cycle.
     fn map_mean(&self) -> f32 {
         let n = self.n_cyl.max(1);
@@ -917,6 +973,9 @@ impl Ecu {
                     self.ph_n[ci][s] += 1.0;
                 } else {
                     self.fly_avg[o] += 0.05 * (fly - self.fly_avg[o]);
+                    if self.doc_quiet {
+                        self.doctor.on_spark(ci, fly);
+                    }
                 }
             }
         }
@@ -1070,6 +1129,9 @@ impl Ecu {
 
     fn stop(&mut self, why: StopReason) {
         self.stop_reason = why;
+        self.mode = ControlMode::Bootstrap;
+        self.last_decision = None;
+        self.doc_quiet = false;
         self.jobs = [OutCmd::OFF; N_OUT];
         self.phase = Phase::Stopped;
         self.n_cyl = 0;
@@ -1235,6 +1297,15 @@ impl Ecu {
         self.cam_edges = [0; N_DIN];
         self.cam_sx = [0.0; N_DIN];
         self.cam_sy = [0.0; N_DIN];
+        // The same engine as last time: keep what was learned about it. The model still has to
+        // agree with the mixture sensor again before it is given the controls.
+        if self.kept_n == n && self.model.air.updates >= 4 {
+            self.model.drag = 0.0;
+            self.phase = Phase::Phasing;
+            return;
+        }
+        self.kept_n = n;
+        self.doctor = Doctor::new(n);
         self.model = Model::new(n, self.told.afr_stoich, v_baro);
         self.futures = Futures::new(Futures::budget_for(n, self.told.rev_ceiling));
         // Shapes the first guesses of the model from what COLDREAD was told: injectors are sized
@@ -1418,7 +1489,9 @@ impl Ecu {
                 self.inj_cycle[s] += 1;
                 continue;
             }
-            let pw = (self.pw_us as f64).min(pw_cap);
+            let dead = self.dead_time_us();
+            let gain = self.doctor.fuel_gain(self.cyl_id(s));
+            let pw = ((dead + (self.pw_us - dead) * gain) as f64).min(pw_cap);
             let t_on = self.crank.time_of(x_eoi) - pw;
             if t_on <= now + look {
                 let cut = self.fuel_cut || self.inj_cut == o as u8 || self.phase == Phase::FirstFire && self.ff_done_for(s);
@@ -1621,6 +1694,13 @@ impl Ecu {
         }
         self.methods.spark_gap = true;
         self.methods.spark_ratio = worst_ratio;
+        if let Some(f) = self.found {
+            let mut depth = [0.0f32; MAX_CYL];
+            for ci in 0..n_coil {
+                depth[ci] = f.depth[slot_of[ci] as usize];
+            }
+            self.doctor.on_crank(&depth, n);
+        }
 
         // The other ways of telling the two turns apart, for the record.
         let cycles = (self.ev_cycle.saturating_sub(self.cam_cycle0)).max(1) as f32;
@@ -2082,6 +2162,14 @@ impl Ecu {
             } else {
                 d.action.throttle.max(self.thr_idle + 0.12 * pedal)
             };
+            // The plan looks two cycles ahead. Air takes longer than that to pay off, so on its own
+            // it would sit and watch the speed sag. Underneath it, the throttle leans slowly
+            // towards the speed being asked for, and hard if the engine is about to die.
+            if idle && !self.fuel_cut {
+                let err = ((idle_rpm - rpm) / idle_rpm).clamp(-0.5, 0.5);
+                let lean = if err > 0.25 { 0.0015 } else { 0.02 * self.thr_target.max(0.01) * err };
+                self.thr_target = (self.thr_target + lean).clamp(0.0, 0.33);
+            }
             if idle && steady && !self.fuel_cut {
                 self.thr_idle += 0.02 * (self.thr_target - self.thr_idle);
             }
@@ -2152,6 +2240,9 @@ impl Ecu {
             self.feat_seq[target] = seq;
             self.last_decision = Some(d);
         }
+        // The doctor compares like with like: warm, idling, steady, every sensor alive.
+        let quiet = self.mode == ControlMode::Futures && self.confirmed && idle && idle_was && !self.fuel_cut && self.wb_ok && self.lost == Lost::default() && cold < 0.2;
+        self.consult(prev, w, n, map_v, u, fuel_mg, quiet, !steady || fabsf(rpm / idle_rpm - 1.0) > 0.06);
 
         self.confirm_step(prev, w);
     }
@@ -2341,6 +2432,20 @@ impl Ecu {
             if v > 0.08 && v < 4.92 {
                 pos = Some(w.an[p as usize].frac(v));
                 break;
+            }
+        }
+        // Two live tracks that disagree by more than a tenth of the travel cannot both be right,
+        // and nothing says which one is. That is the same as having none.
+        {
+            let [a, b] = self.tps_pin;
+            if a != NONE && b != NONE {
+                let (va, vb) = (self.an_f[a as usize], self.an_f[b as usize]);
+                let live = |v: f32| v > 0.08 && v < 4.92;
+                let apart = live(va) && live(vb) && fabsf(w.an[a as usize].frac(va) - w.an[b as usize].frac(vb)) > 0.10;
+                self.tps_apart = if apart { (self.tps_apart + 1).min(1000) } else { self.tps_apart.saturating_sub(1) };
+                if self.tps_apart > 100 {
+                    pos = None;
+                }
             }
         }
         let lost = pos.is_none();

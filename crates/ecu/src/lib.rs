@@ -7,6 +7,7 @@
 
 pub mod blackbox;
 pub mod crank;
+pub mod doctor;
 pub mod ecu;
 pub mod futures;
 pub mod math;
