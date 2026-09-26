@@ -344,7 +344,8 @@ impl Engine {
         let mut teeth: Vec<f64> = Vec::new();
         let pitch = 360.0 / spec.wheel_slots as f64;
         for k in 0..spec.wheel_slots.saturating_sub(spec.wheel_missing) {
-            teeth.push((spec.wheel_offset + k as f64 * pitch + 0.03 * rng.normal()).rem_euclid(360.0));
+            let a = k as f64 * pitch;
+            teeth.push((spec.wheel_offset + a + spec.wheel_runout * a.to_radians().sin() + 0.03 * rng.normal()).rem_euclid(360.0));
         }
         for a in &spec.wheel_extra {
             teeth.push(a.rem_euclid(360.0));
@@ -544,7 +545,7 @@ impl Engine {
             self.w1 = 0.0;
             0.0
         };
-        let t_start = if starter_on { self.spec.starter_stall * slip * (self.v_open / 12.6) } else { 0.0 };
+        let t_start = if starter_on { self.spec.starter_stall * (if self.spec.starter_series { slip * slip } else { slip }) * (self.v_open / 12.6) } else { 0.0 };
         let t_load = if self.w2 > 0.05 { human.load_torque } else { 0.0 };
         let a2 = (-t_spring + t_start - t_load) / (self.spec.j_fly + human.load_inertia.max(0.0));
         let theta_old = self.theta;
@@ -691,7 +692,7 @@ impl Engine {
         let ready = self.spec.wb_present && !human.pulled_wb && self.key_s > self.spec.wb_warmup_s * (0.4 + 0.6 * self.coldness().min(1.0));
         inp.wb_ready = ready;
         inp.wb_v = if ready {
-            (((self.lam_sensor as f32) - hw::WB_LAMBDA_AT_0V) * hw::WB_V_PER_LAMBDA).clamp(0.0, 5.0)
+            (((self.lam_sensor * (1.0 + self.spec.wb_bias)) as f32 - hw::WB_LAMBDA_AT_0V) * hw::WB_V_PER_LAMBDA).clamp(0.0, 5.0)
         } else {
             0.0
         };

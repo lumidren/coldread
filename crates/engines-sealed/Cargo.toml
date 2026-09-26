@@ -1,0 +1,9 @@
+[package]
+name = "engines-sealed"
+description = "The sealed engines: a different generator, opened once, after development stopped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hidden-engine = { path = "../hidden-engine" }

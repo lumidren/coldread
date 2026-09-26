@@ -100,6 +100,28 @@ pub enum ControlMode {
     Futures,
 }
 
+/// Switches that turn one ability off, so that its worth can be measured. All on in use.
+/// None of them touches the safety core.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Features {
+    /// Plan with the futures engine. Off: plain feedback loops for good.
+    pub futures: bool,
+    /// Let the internal engine stand in for a lost pressure sensor.
+    pub stand_in: bool,
+    /// Read the starter from battery sag when looking for top dead centre.
+    pub battery_sag: bool,
+    /// Account for fuel on the port wall.
+    pub wall_film: bool,
+    /// Look for best-torque timing by dithering the spark.
+    pub spark_search: bool,
+    /// Keep a belief about knock and stay under it. Off: only react after the fact.
+    pub knock_belief: bool,
+}
+
+impl Features {
+    pub const ALL: Features = Features { futures: true, stand_in: true, battery_sag: true, wall_film: true, spark_search: true, knock_belief: true };
+}
+
 /// Why a running engine was stopped.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StopReason {
@@ -155,6 +177,7 @@ enum Probe2 {
 #[derive(Clone)]
 pub struct Ecu {
     pub told: Told,
+    pub features: Features,
     pub phase: Phase,
     pub refusal: Refusal,
     pub mode: ControlMode,
@@ -396,6 +419,7 @@ impl Ecu {
     pub fn new(told: Told) -> Ecu {
         Ecu {
             told,
+            features: Features::ALL,
             phase: Phase::Electrical,
             refusal: Refusal::None,
             mode: ControlMode::Bootstrap,
@@ -811,6 +835,9 @@ impl Ecu {
     /// the port wall, and part of what is already there evaporates into this charge.
     fn pulse_for(&self, want: f32, rpm: f32) -> f32 {
         let k_ev = 1.0 - expf(-(120.0 / rpm.max(100.0)) / self.film_tau());
+        if !self.features.wall_film {
+            return (self.dead_time_us() + want / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
+        }
         let inject = ((want - self.film * k_ev) / (1.0 - self.film_x())).clamp(FILM_LO * want, FILM_HI * want);
         (self.dead_time_us() + inject / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32)
     }
@@ -1107,6 +1134,7 @@ impl Ecu {
         self.rhythm_tries = 0;
         self.rhythm_last_cycles = 0;
         self.rhythm = Rhythm::new();
+        self.rhythm.use_sag = self.features.battery_sag;
         self.crank_sum = [0.0; N_AN];
         self.crank_min = [9.0; N_AN];
         self.crank_max = [0.0; N_AN];
@@ -1844,7 +1872,7 @@ impl Ecu {
         let cold = self.coldness();
         let u = self.thr_pos;
         let idle_was = self.last_goal_idle;
-        let taught = self.model.air.updates >= 4 && self.model.thr.updates >= 3;
+        let taught = self.model.air.updates >= 4 && self.model.thr.updates >= 3 && self.features.stand_in;
         if self.lost.pressure && !(self.phase == Phase::Running && taught) {
             return self.stop(StopReason::PressureUntaught);
         }
@@ -2044,7 +2072,7 @@ impl Ecu {
                 let a_mean = self.mb_a / k;
                 let obs = (a_mean + slope / (2.0 * self.model.k_spark)).clamp(a_mean - 10.0, a_mean + 10.0);
                 // A window that says little gets little weight; one that says nothing is dropped.
-                if var_obs < 160.0 {
+                if var_obs < 160.0 && self.features.spark_search {
                     let air = self.model.air_mg(map_v, n);
                     let load = (air / self.model.air_wot(n)).clamp(0.0, 1.5);
                     self.model.mbt.update(&[1.0, n, 1.0 - load], obs, var_obs);
@@ -2144,7 +2172,7 @@ impl Ecu {
                 | (idle as u8) << 5
                 | (steady as u8) << 6
                 | (agrees as u8) << 7;
-            if ready && self.confirmed && idle && steady && agrees {
+            if ready && self.features.futures && self.confirmed && idle && steady && agrees {
                 self.mode = ControlMode::Futures;
                 self.off_t = self.now;
                 self.trim = (implied / air).clamp(0.8, 1.25);
@@ -2156,7 +2184,7 @@ impl Ecu {
             let air_now = self.model.air_mg(map_fuel, n);
             let load = (air_now / air_wot).clamp(0.0, 1.5);
             let mbt = self.model.mbt_adv(n, load);
-            let knock_cap = Model::adv_ref(n, load) + self.model.knock.limit(load, n, -2.05);
+            let knock_cap = if self.features.knock_belief { Model::adv_ref(n, load) + self.model.knock.limit(load, n, -2.05) } else { 60.0 };
             let goal = Goal {
                 idle,
                 e_target: 0.5 * sq(idle_rpm * 0.104_719_76),
@@ -2166,7 +2194,7 @@ impl Ecu {
                 lambda_base: if pedal > 0.9 { 0.9 } else { 1.0 - 0.08 * cold },
                 lambda_options: 1,
                 e_max: 0.5 * sq((ceiling - 100.0) * 0.104_719_76),
-                p_knock_max: 0.05,
+                p_knock_max: if self.features.knock_belief { 0.05 } else { 1.0 },
                 adv_cap: (mbt + 2.0).min(knock_cap).min(55.0) - self.knock_retard - deaf,
                 adv_floor: -10.0,
                 reserve: 5.0,

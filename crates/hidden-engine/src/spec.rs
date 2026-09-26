@@ -113,6 +113,8 @@ pub struct EngineSpec {
     pub fmep: [f64; 3],
     pub starter_stall: f64,
     pub starter_free_rpm: f64,
+    /// Series-wound starter: torque goes with the square of its current.
+    pub starter_series: bool,
     /// Burn duration in crank degrees at 1500 rpm, stoichiometric, no residual gas.
     pub burn0: f64,
     /// Cycle-to-cycle variation of the burn duration.
@@ -121,6 +123,8 @@ pub struct EngineSpec {
     pub knock_k: f64,
     pub octane: f64,
     pub afr_stoich: f64,
+    /// The ratio that goes with the fuel named on the pump. This is what the ECU is told.
+    pub afr_label: f64,
     pub lhv: f64,
     /// Real static flow of each injector, kg/s.
     pub inj_flow: [f64; 8],
@@ -156,6 +160,8 @@ pub struct EngineSpec {
     pub wheel_offset: f64,
     /// Extra teeth at these crank angles. Not something the ECU has a model for.
     pub wheel_extra: Vec<f64>,
+    /// The wheel sits off centre: teeth are early and late by this many degrees, once a turn.
+    pub wheel_runout: f64,
     /// Magnetic sensor: no edges below a minimum speed.
     pub wheel_vr: bool,
     pub cam: Option<Cam>,
@@ -174,6 +180,8 @@ pub struct EngineSpec {
     pub knock_present: [bool; 2],
     pub wb_present: bool,
     pub wb_warmup_s: f64,
+    /// The mixture sensor reads this fraction high.
+    pub wb_bias: f64,
     pub etb: Etb,
     pub t_amb: f64,
     pub p_amb: f64,
@@ -287,11 +295,13 @@ impl EngineSpec {
             fmep: [65.0, 10.0, 2.5],
             starter_stall: (130.0 * vd_l + 25.0).max(400.0 * vd_c * 1000.0 + 20.0),
             starter_free_rpm: 280.0,
+            starter_series: false,
             burn0: 50.0,
             cov: 0.035,
             knock_k: 1.0,
             octane: 95.0,
             afr_stoich: 14.7,
+            afr_label: 14.7,
             lhv: 43.5e6,
             inj_flow: [inj_nominal; 8],
             inj_nominal,
@@ -313,6 +323,7 @@ impl EngineSpec {
             wheel_missing: 2,
             wheel_offset: 84.0,
             wheel_extra: Vec::new(),
+            wheel_runout: 0.0,
             wheel_vr: false,
             cam: Some(Cam { rise: 100.0, width: 360.0 }),
             map_v0: 0.5 - 20.0e3 * (4.0 / 85.0e3),
@@ -327,6 +338,7 @@ impl EngineSpec {
             knock_present: [true, n_cyl > 4],
             wb_present: true,
             wb_warmup_s: 8.0,
+            wb_bias: 0.0,
             etb: Etb { limp: 0.08, k_motor: 600.0, k_spring: 60.0, preload: 60.0, k_damp: 40.0, k_coul: 15.0, r_motor: 2.5, k_emf: 0.6 },
             t_amb: 293.15,
             p_amb: 101_325.0,

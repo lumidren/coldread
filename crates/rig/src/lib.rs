@@ -4,6 +4,7 @@
 pub mod harness;
 pub mod json;
 pub mod judge;
+pub mod wear;
 pub use harness::{Harness, Noise};
 pub use judge::{judge, Outcome, Verdict, Wire};
 
@@ -14,7 +15,7 @@ use hidden_engine::{Engine, EngineSpec, Human};
 
 /// The four things the ECU may be told, read off the box the engine kit came in.
 pub fn told_for(spec: &EngineSpec) -> Told {
-    Told { afr_stoich: spec.afr_stoich as f32, lhv: spec.lhv as f32, rev_ceiling: spec.rev_ceiling as f32, inj_flow: spec.inj_nominal as f32 }
+    Told { afr_stoich: spec.afr_label as f32, lhv: spec.lhv as f32, rev_ceiling: spec.rev_ceiling as f32, inj_flow: spec.inj_nominal as f32 }
 }
 
 /// An ECU, a hidden engine, and the wires between them, in one process.

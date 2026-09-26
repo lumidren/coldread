@@ -2,10 +2,12 @@
 //! JSON the page reads.
 
 use crate::json::{arr, esc, get_bool, get_num, get_str, num, nums_f32, obj};
+use coldread_ecu::doctor::Part;
 use coldread_ecu::ecu::ControlMode;
 use coldread_ecu::model::Model;
 use coldread_ecu::probe::{AnRole, OutClass};
 use coldread_ecu::{Lost, Phase, Refusal, StopReason};
+use coldread_rig::wear::{wear, FAULTS};
 use coldread_rig::{judge, Outcome, Rig, Wire};
 use coldread_safety::Hold;
 use coldread_wire::{N_AN, N_DIN, N_OUT, TICK_US};
@@ -103,6 +105,11 @@ pub struct Session {
     said_wheel: bool,
     said_confirmed: bool,
     last_lost: Lost,
+    /// Faults growing right now: which, and bench time when it was set off.
+    worn: Vec<(usize, f64)>,
+    healthy: Option<EngineSpec>,
+    findings_told: usize,
+    watching_told: bool,
     carried: u32,
     crank_since: Option<f64>,
     carry: f64,
@@ -150,6 +157,10 @@ impl Session {
             said_wheel: false,
             said_confirmed: false,
             last_lost: Lost::default(),
+            worn: Vec::new(),
+            healthy: None,
+            findings_told: 0,
+            watching_told: false,
             carried: 0,
             crank_since: None,
             carry: 0.0,
@@ -243,6 +254,10 @@ impl Session {
     /// HIDE: from here on the ECU gets pins and nothing else.
     pub fn hide(&mut self) -> String {
         let spec = build_spec(&self.design);
+        self.healthy = Some(spec.clone());
+        self.worn.clear();
+        self.findings_told = 0;
+        self.watching_told = false;
         let mut rig = Rig::new(spec, self.design.seed);
         rig.auto_key = false;
         rig.engine.set_coolant(self.design.start_c.clamp(-20.0, 95.0) + 273.15);
@@ -311,6 +326,83 @@ impl Session {
         okv()
     }
 
+    /// Set off a fault. It grows in a straight line over one minute of bench time.
+    pub fn wear(&mut self, body: &str) -> String {
+        let key = get_str(body, "fault").unwrap_or_default();
+        let Some(i) = FAULTS.iter().position(|f| f.0 == key) else {
+            return "{\"ok\":false,\"error\":\"no such fault\"}".into();
+        };
+        if let Some(r) = self.rig.as_ref() {
+            if !self.worn.iter().any(|w| w.0 == i) {
+                self.worn.push((i, r.time_s()));
+                self.say(format!("[bench] Started wearing something out: {}. It grows over a minute.", FAULTS[i].1));
+            }
+        }
+        okv()
+    }
+
+    fn grow_faults(&mut self) {
+        let (Some(rig), Some(healthy)) = (self.rig.as_mut(), self.healthy.as_ref()) else { return };
+        let t = rig.time_s();
+        for &(i, since) in &self.worn {
+            wear(rig.engine.spec_mut(), healthy, FAULTS[i].0, 0, ((t - since) / 60.0).clamp(0.0, 1.0));
+        }
+    }
+
+    /// Where a finding is, in words: the firing order is the only name a cylinder has here.
+    fn finding_words(&self, part: Part, slot: Option<usize>) -> String {
+        let at = slot.map_or(String::new(), |s| format!(" on the cylinder that fires {}", ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"][s.min(7)]));
+        match part {
+            Part::InjectorWeak => format!("The injector{at} delivers less than it did."),
+            Part::InjectorLeak => format!("The injector{at} lets fuel past when it is shut."),
+            Part::Compression => format!("Compression is falling{at}. It is not fuel and it is not spark."),
+            Part::Ignition => format!("The spark{at} has become shorter. Weak coil or worn plug."),
+            Part::AirLeak => "Air is getting in that did not come past the throttle.".into(),
+            Part::PressureSensor => "The manifold pressure sensor has drifted. Everything else disagrees with it.".into(),
+            Part::ThrottleSensor => "The two throttle tracks no longer agree.".into(),
+            Part::FuelDelivery => "Every cylinder is getting less fuel than I ask for.".into(),
+        }
+    }
+
+    fn doctor_json(&self, rig: &Rig) -> String {
+        let e = &rig.ecu;
+        let d = &e.doctor;
+        let list: Vec<String> = d.findings[..d.n_findings]
+            .iter()
+            .flatten()
+            .map(|f| {
+                let slot = if f.slot == 255 { None } else { (0..e.n_cyl).find(|&s| e.cyl_id(s) == f.slot as usize) };
+                obj(&[
+                    ("part", esc(&format!("{:?}", f.part))),
+                    ("words", esc(&self.finding_words(f.part, slot))),
+                    ("slot", num(slot.map_or(-1.0, |s| s as f64))),
+                    ("confidence", num(f.confidence as f64)),
+                    ("change", num(f.change as f64)),
+                    ("sigmas", num(f.sigmas as f64)),
+                    ("answer", num(f.answer as f64)),
+                ])
+            })
+            .collect();
+        let cold = e.temps().map_or(true, |t| t.0 < 60.0);
+        let waiting = if d.watching() {
+            ""
+        } else if e.phase != Phase::Running || e.mode != ControlMode::Futures {
+            "the futures engine to take over"
+        } else if cold {
+            "a warm engine"
+        } else {
+            "steady idling"
+        };
+        obj(&[
+            ("learned", num(d.learned() as f64)),
+            ("watching", d.watching().to_string()),
+            ("asking", d.asking().to_string()),
+            ("waiting_for", esc(waiting)),
+            ("findings", format!("[{}]", list.join(","))),
+            ("faults", arr(&FAULTS, |f| obj(&[("key", esc(f.0)), ("words", esc(f.1)), ("full_size", esc(f.3)), ("on", self.worn.iter().any(|w| FAULTS[w.0].0 == f.0).to_string())]))),
+        ])
+    }
+
     /// Pull a plug out, or push it back.
     pub fn pull(&mut self, body: &str) -> String {
         let kind = get_str(body, "kind").unwrap_or_default();
@@ -363,6 +455,7 @@ impl Session {
         self.carry += wall_dt * self.speed;
         let ticks = (self.carry / (TICK_US as f64 * 1.0e-6)) as u64;
         self.carry -= ticks as f64 * TICK_US as f64 * 1.0e-6;
+        self.grow_faults();
         for _ in 0..ticks.min(20_000) {
             let gear = self.gear;
             let rig = self.rig.as_mut().unwrap();
@@ -446,7 +539,9 @@ impl Session {
             }
             self.last_phase = e.phase;
         }
-        if e.mode != self.last_mode {
+        if e.mode != self.last_mode && e.phase != Phase::Running {
+            self.last_mode = e.mode;
+        } else if e.mode != self.last_mode {
             lines.push(match e.mode {
                 ControlMode::Futures => "The model agrees with the mixture sensor here. The futures engine has the controls.".into(),
                 ControlMode::Bootstrap => "The model stopped agreeing with the mixture sensor. Back on plain loops until it does.".into(),
@@ -474,6 +569,15 @@ impl Session {
             say(now.temperature, was.temperature, "The engine temperature sender is gone. A running engine does not cool down, so I keep the last value.", "The temperature sender is back.");
             self.last_lost = now;
         }
+        if e.doctor.watching() && !self.watching_told {
+            self.watching_told = true;
+            lines.push("I have written down what this engine does when it is well. From here on I compare it with that.".into());
+        }
+        for f in e.doctor.findings[self.findings_told.min(e.doctor.n_findings)..e.doctor.n_findings].iter().flatten() {
+            let slot = if f.slot == 255 { None } else { (0..e.n_cyl).find(|&s| e.cyl_id(s) == f.slot as usize) };
+            lines.push(format!("{} I am {:.0} % sure.", self.finding_words(f.part, slot), f.confidence * 100.0));
+        }
+        self.findings_told = e.doctor.n_findings;
         for l in lines {
             self.say(l);
         }
@@ -650,7 +754,7 @@ impl Session {
             ("spark_ratio", num(m.spark_ratio as f64)),
         ]);
         let nk = e.rpm() / 1000.0;
-        let vmap = if e.map_pin < 12 { e.an_f[e.map_pin as usize] } else { 0.0 };
+        let vmap = if e.lost.pressure { e.v_hat } else if e.map_pin < 12 { e.an_f[e.map_pin as usize] } else { 0.0 };
         let md = &e.model;
         let air = md.air_mg(vmap, nk);
         let load = (air / md.air_wot(nk)).clamp(0.0, 1.5);
@@ -787,6 +891,7 @@ impl Session {
             ("belief", belief),
             ("futures", futures),
             ("safety", safety),
+            ("doctor", self.doctor_json(rig)),
             ("engine_angle", num(angle)),
             ("log", log),
             ("truth", if self.revealed { self.truth_json(rig) } else { "null".into() }),

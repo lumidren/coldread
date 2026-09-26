@@ -103,6 +103,8 @@ pub struct Rhythm {
     /// Bins that only ever held interpolated values (the reference gap).
     gap: [bool; MAX_BINS],
     pub cycles: u16,
+    /// Read the starter's torque from battery sag. Off only to measure what that is worth.
+    pub use_sag: bool,
 }
 
 impl Default for Rhythm {
@@ -293,11 +295,14 @@ impl Rhythm {
             acc_v: [0.0; MAX_BINS],
             gap: [false; MAX_BINS],
             cycles: 0,
+            use_sag: true,
         }
     }
 
     pub fn reset(&mut self, slots: u16) {
+        let use_sag = self.use_sag;
         *self = Rhythm::new();
+        self.use_sag = use_sag;
         self.bins = 2 * slots as usize;
     }
 
@@ -508,7 +513,7 @@ impl Rhythm {
         for b in 0..m {
             ripple = ripple.max(fabsf(vb[b] - vm));
         }
-        let by_voltage = ripple > 0.05;
+        let by_voltage = ripple > 0.05 && self.use_sag;
         let mut drive = [0.0f32; MAX_BINS];
         for b in 0..m {
             drive[b] = if by_voltage { vdef[b] } else { -sdef[b] };

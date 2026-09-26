@@ -8,6 +8,7 @@ members = [
     "crates/rig",
     "crates/app",
     "crates/engines-dev",
+    "crates/engines-sealed",
     "crates/bench",
 ]
 

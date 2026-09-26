@@ -131,6 +131,7 @@ fn handle(stream: &mut TcpStream, session: &Arc<Mutex<Session>>) {
         ("POST", "/api/pedal") => Some(s.pedal(json::get_num(&body, "v").unwrap_or(0.0))),
         ("POST", "/api/gear") => Some(s.gear(json::get_bool(&body, "on").unwrap_or(false))),
         ("POST", "/api/pull") => Some(s.pull(&body)),
+        ("POST", "/api/wear") => Some(s.wear(&body)),
         ("POST", "/api/speed") => Some(s.set_speed(json::get_num(&body, "x").unwrap_or(1.0))),
         ("POST", "/api/reveal") => Some(s.reveal()),
         _ => None,
