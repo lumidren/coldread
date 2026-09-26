@@ -131,6 +131,10 @@ $('btn-reveal').addEventListener('click', () => {
   wantReveal = true;
   act(api.reveal());
 });
+$('faults').addEventListener('click', (e) => {
+  const key = e.target.dataset && e.target.dataset.fault;
+  if (key) act(api.wear(key));
+});
 $('btn-crank').addEventListener('click', () => act(api.crank(!(state && state.human.cranking))));
 $('btn-gear').addEventListener('click', () => act(api.gear(!(state && state.human.gear))));
 for (const button of speedButtons) {

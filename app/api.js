@@ -33,6 +33,8 @@ export const api = {
   crank: (on) => call('/api/crank', { on }),
   pedal: (v) => call('/api/pedal', { v }),
   gear: (on) => call('/api/gear', { on }),
+  /** Set off a fault that grows over a minute of bench time. */
+  wear: (fault) => call('/api/wear', { fault }),
   speed: (x) => call('/api/speed', { x }),
   /** kind: an, din, out, wb, knock or crank. */
   pull: (kind, index, pulled) => call('/api/pull', { kind, index, pulled }),

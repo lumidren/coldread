@@ -17,6 +17,7 @@ All `POST` bodies are small flat JSON objects. All replies are JSON.
 | `POST /api/pedal` | `{"v":0.3}` | Pedal, 0 to 1. |
 | `POST /api/gear` | `{"on":true}` | Put a load on the crank (a car in gear): inertia and drag that grows with speed. |
 | `POST /api/pull` | `{"kind":"an","index":3,"pulled":true}` | Pull a plug out or push it back. `kind` is `an` (0..11), `din` (0..3), `out` (0..17), `wb`, `knock` (0..1) or `crank`. |
+| `POST /api/wear` | `{"fault":"clogged"}` | Set off a fault (`clogged`, `leaking`, `compression`, `ignition`, `air_leak`, `pressure`, `throttle`). It grows from nothing to full size over 60 s of bench time. The ECU is not told. |
 | `POST /api/speed` | `{"x":2}` | Bench clock speed, 0 (pause) to 8. |
 | `POST /api/reveal` | | REVEAL. `state.truth` is filled from then on. |
 
@@ -78,6 +79,9 @@ After HIDE (poll at about 10 Hz):
   },
   "safety": {"hold": "Free|Held|Dead", "armed": true, "rpm": 1338, "overheated": false,
              "trips": {"watchdog": 0, "held_cuts": 0, "crank_lost": 0, "rev_limit": 0, "coil_on_time": 0, "injector_on_time": 0, "overheat": 0, "knock": 0}},
+  "doctor": {"learned": 0.4, "watching": false, "asking": false, "waiting_for": "a warm engine",
+             "findings": [{"part": "Ignition", "words": "The spark on the cylinder that fires 2nd has become shorter. ...", "slot": 1, "confidence": 0.93, "change": -0.11, "sigmas": -12, "answer": 0}],
+             "faults": [{"key": "clogged", "words": "clogged injector", "full_size": "40 % less flow", "on": false}, ...]},
   "engine_angle": 412.3,            // where the ECU believes the crank is, degrees in its 720 frame; -1 if it does not know
   "log": [{"t": 1.85, "text": "Wires felt. 4 injectors, ..."}, ...],   // the ECU narrating, plain words, last 60 lines; lines starting "[bench]" are the person's actions
   "truth": null                      // after REVEAL, see below

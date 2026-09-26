@@ -1267,6 +1267,28 @@ input[type="range"]:disabled {
   line-height: 1.4;
 }
 
+/* ---- doctor ---- */
+
+.doctor {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  border-top: 1px solid var(--line);
+}
+.doctor[hidden] { display: none; }
+.doctor > div { padding: 22px; }
+.doctor-bench { border-left: 1px solid var(--line); }
+.doctor-status { margin: 10px 0 0; font-size: 18px; }
+.doctor-note { margin: 8px 0 0; color: var(--ink-2); }
+.findings { list-style: none; margin: 14px 0 0; padding: 0; }
+.findings li { padding: 10px 0 10px 14px; border-left: 2px solid var(--amber); margin-bottom: 10px; }
+.findings p { margin: 0; font-size: 16px; }
+.findings small { display: block; margin-top: 4px; opacity: 0.75; }
+.faults { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+@media (max-width: 1000px) {
+  .doctor { grid-template-columns: 1fr; }
+  .doctor-bench { border-left: 0; border-top: 1px solid var(--line); }
+}
+
 /* ---- instruments ---- */
 
 .instruments {

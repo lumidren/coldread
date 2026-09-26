@@ -286,6 +286,45 @@ export function createPanels() {
     ]);
   }
 
+  let findingCount = -1;
+  function paintDoctor(d) {
+    $('doctor').hidden = !d;
+    if (!d) {
+      findingCount = -1;
+      return;
+    }
+    const n = d.findings.length;
+    let status = 'Nothing has changed since it was well.';
+    if (!d.watching) status = d.waiting_for ? `Waiting for ${d.waiting_for}. ${percent(d.learned)} of its healthy past written down.` : '';
+    else if (d.asking) status = 'Asking one cylinder at a time: a little more fuel, or a little less.';
+    else if (n) status = n === 1 ? 'One thing has changed.' : `${n} things have changed.`;
+    put($('doctor-status'), status);
+    if (n !== findingCount) {
+      findingCount = n;
+      const list = $('doctor-findings');
+      list.textContent = '';
+      for (const f of d.findings) {
+        const li = list.appendChild(el('li'));
+        li.appendChild(el('p', '', f.words));
+        const asked = f.answer ? ` When asked, it answered with ${percent(Math.abs(f.answer))} ${f.answer > 0 ? 'more' : 'less'} work.` : '';
+        li.appendChild(el('small', '', `Changed by ${percent(Math.abs(f.change))}, ${fixed(Math.abs(f.sigmas), 0)} times its usual scatter. ${percent(f.confidence)} sure.${asked}`));
+      }
+    }
+    const box = $('faults');
+    if (box.children.length !== d.faults.length) {
+      box.textContent = '';
+      for (const f of d.faults) {
+        const b = box.appendChild(el('button', 'btn', f.words));
+        b.type = 'button';
+        b.dataset.fault = f.key;
+        b.title = `Full size: ${f.full_size}`;
+      }
+    }
+    d.faults.forEach((f, i) => {
+      box.children[i].disabled = f.on;
+    });
+  }
+
   function paintMethods(m) {
     for (const row of methodRows) {
       const on = Boolean(m[row.key]);
@@ -361,6 +400,7 @@ export function createPanels() {
       logKeys = [];
       logEl.textContent = '';
       paintReveal(null);
+      paintDoctor(null);
       return;
     }
     paintSteps(state);
@@ -370,6 +410,7 @@ export function createPanels() {
     paintModel(state.belief.model);
     paintSafety(state.safety);
     paintMethods(state.belief.methods360);
+    paintDoctor(state.doctor);
     paintReveal(state.truth);
   }
 
