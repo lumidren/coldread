@@ -8,6 +8,7 @@
 //! stopped and resumed: finished engines are not run again), then a summary file.
 //! All engines are simulated. The sealed set is not reachable from these commands.
 
+mod compare;
 mod doctor;
 mod loss;
 mod run;
@@ -427,6 +428,14 @@ fn main() {
             println!("{}", start_job((seed, Level::Two, if seed % 2 == 0 { 20.0 } else { 85.0 }, true)));
         }
         "budget" => budget(&a),
+        "level3" => level(&a, "level3", Level::Three, 120, "Level 3: as Level 2, with four in ten engines turbocharged. Development engines."),
+        "compare" => {
+            let n = a.n.unwrap_or(32);
+            let lines = pool("compare", &a.out, a.threads, seeds(n), compare::job);
+            let cmd = format!("cargo run --offline --release -p coldread-bench -- compare --n {n}");
+            fs::write(a.out.join("compare.json"), compare::summary(&lines, &cmd) + "\n").unwrap();
+            println!("wrote {}", a.out.join("compare.json").display());
+        }
         "doctor" => {
             let n = a.n.unwrap_or(48);
             let jobs = seeds(n);
@@ -447,7 +456,7 @@ fn main() {
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|identify|budget|loss|doctor|one [--n N] [--threads 4] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|level3|compare|identify|budget|loss|doctor|one [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }
