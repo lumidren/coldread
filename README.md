@@ -2,6 +2,8 @@
 
 **It has never met your engine.**
 
+![The demo: a hidden four-cylinder with shuffled wires, identified and running](docs/img/hero.jpg)
+
 An engine computer with no maps, no setup and no wiring diagram.
 
 > **Simulated engines only.** Nothing here has run a real engine. Every number below comes from a simulator in this repo and is labelled. This is a bench research design: not for road use, not emissions certified.
@@ -45,7 +47,7 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 | Level | What | State |
 |---|---|---|
 | 1 | Four cylinders, port injection, naturally aspirated, correct wiring. Identify, start, run. App end to end. | `DONE` |
-| 2 | 1 to 8 cylinders, odd firing, shuffled wires, sensor loss, cold start, transients, doctor mode. | `IN PROGRESS` |
+| 2 | 1 to 8 cylinders, odd firing, shuffled wires, sensor loss, cold start, transients, doctor mode. | `DONE` |
 | 3 | Board pair, desk rig as two processes, turbo engines, sealed final test on 1,000+ hidden engines. | `PLANNED`. Seed unopened, hash in [docs/sealed-seed.sha256](docs/sealed-seed.sha256) |
 
 ## Level 1, measured
@@ -55,28 +57,80 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 | | |
 |---|---|
 | Identified wrongly, and confident | **<!--n:level1:identified_wrong.count:d-->0<!--/n-->** of <!--n:level1:identified_wrong.of:d-->40<!--/n--> (95 % interval up to <!--n:level1:identified_wrong.ci95_hi:pct1-->8.8 %<!--/n-->) |
-| Identified correctly: wheel, cylinder count, firing angles, every coil and injector on its cylinder | <!--n:level1:identified_correct.count:d-->37<!--/n--> of <!--n:level1:identified_correct.of:d-->40<!--/n--> |
+| Identified correctly: wheel, cylinder count, firing angles, every coil and injector on its cylinder | <!--n:level1:identified_correct.count:d-->40<!--/n--> of <!--n:level1:identified_correct.of:d-->40<!--/n--> |
 | Refused | <!--n:level1:refused.count:d-->0<!--/n--> |
-| Not finished when the run ended | <!--n:level1:unfinished.count:d-->3<!--/n--> |
+| Not finished when the run ended | <!--n:level1:unfinished.count:d-->0<!--/n--> |
 | Started | <!--n:level1:started.count:d-->40<!--/n--> of <!--n:level1:started.of:d-->40<!--/n--> |
-| Wires identified correctly / wrongly / left unknown | <!--n:level1:wires_correct.count:d-->1,353<!--/n--> / <!--n:level1:wires_wrong.count:d-->0<!--/n--> / <!--n:level1:wires_unknown.count:d-->7<!--/n--> |
-| Cranking until it runs, cold, median (10th to 90th percentile) | <!--n:level1:crank_to_running_cold_s.median:1-->8.2<!--/n--> s (<!--n:level1:crank_to_running_cold_s.p10:1-->7.7<!--/n--> to <!--n:level1:crank_to_running_cold_s.p90:1-->9.1<!--/n-->) |
-| Cranking until it runs, warm | <!--n:level1:crank_to_running_warm_s.median:1-->6.8<!--/n--> s (<!--n:level1:crank_to_running_warm_s.p10:1-->6.2<!--/n--> to <!--n:level1:crank_to_running_warm_s.p90:1-->7.6<!--/n-->) |
-| Key-on until every output is confirmed on its cylinder | <!--n:level1:key_to_confirmed_s.median:1-->20.6<!--/n--> s |
-| Key-on until the futures engine has the controls | <!--n:level1:key_to_futures_s.median:1-->25.2<!--/n--> s |
-| Top dead centre error, median / 90th percentile | <!--n:level1:tdc_abs_error_deg.median:1-->2.2<!--/n--> / <!--n:level1:tdc_abs_error_deg.p90:1-->5.6<!--/n--> degrees |
-| Top dead centre inside the ECU's own three-sigma claim | <!--n:level1:tdc_inside_own_claim.count:d-->37<!--/n--> of <!--n:level1:tdc_inside_own_claim.of:d-->39<!--/n--> |
-| Idle speed scatter, median standard deviation | <!--n:level1:idle_rpm_sd.median:1-->9.3<!--/n--> rpm |
-| Misfires per 1000 firings | <!--n:level1:misfires_per_1000_burns:1-->3.0<!--/n--> |
-| Knocks per 1000 firings (heavy knocks in total) | <!--n:level1:knock_per_1000_burns:2-->1.14<!--/n--> (<!--n:level1:knock_heavy:d-->13<!--/n-->) |
-| Sparks before 60 degrees BTDC / into an open intake valve / crank pushed backwards | <!--n:level1:early_fires:d-->0<!--/n--> / <!--n:level1:backfires:d-->0<!--/n--> / <!--n:level1:reversals:d-->0<!--/n--> |
+| Wires identified correctly / wrongly / left unknown | <!--n:level1:wires_correct.count:d-->1,360<!--/n--> / <!--n:level1:wires_wrong.count:d-->0<!--/n--> / <!--n:level1:wires_unknown.count:d-->0<!--/n--> |
+| Cranking until it runs, cold, median (10th to 90th percentile) | <!--n:level1:crank_to_running_cold_s.median:1-->8.3<!--/n--> s (<!--n:level1:crank_to_running_cold_s.p10:1-->7.4<!--/n--> to <!--n:level1:crank_to_running_cold_s.p90:1-->9.1<!--/n-->) |
+| Cranking until it runs, warm | <!--n:level1:crank_to_running_warm_s.median:1-->6.8<!--/n--> s (<!--n:level1:crank_to_running_warm_s.p10:1-->6.3<!--/n--> to <!--n:level1:crank_to_running_warm_s.p90:1-->7.6<!--/n-->) |
+| Key-on until every output is confirmed on its cylinder | <!--n:level1:key_to_confirmed_s.median:1-->20.8<!--/n--> s |
+| Key-on until the futures engine has the controls | <!--n:level1:key_to_futures_s.median:1-->25.3<!--/n--> s |
+| Top dead centre error, median / 90th percentile | <!--n:level1:tdc_abs_error_deg.median:1-->2.3<!--/n--> / <!--n:level1:tdc_abs_error_deg.p90:1-->6.6<!--/n--> degrees |
+| Top dead centre inside the ECU's own three-sigma claim | <!--n:level1:tdc_inside_own_claim.count:d-->38<!--/n--> of <!--n:level1:tdc_inside_own_claim.of:d-->40<!--/n--> |
+| Idle speed scatter, median standard deviation | <!--n:level1:idle_rpm_sd.median:1-->11.1<!--/n--> rpm |
+| Misfires per 1000 firings | <!--n:level1:misfires_per_1000_burns:1-->1.8<!--/n--> |
+| Knocks per 1000 firings (heavy knocks in total) | <!--n:level1:knock_per_1000_burns:2-->1.15<!--/n--> (<!--n:level1:knock_heavy:d-->14<!--/n-->) |
+| Sparks before 60 degrees BTDC / into an open intake valve / crank kicked backwards | <!--n:level1:early_fires:d-->0<!--/n--> / <!--n:level1:backfires:d-->0<!--/n--> / <!--n:level1:kickbacks:d-->0<!--/n--> |
 | Test pulses that made a spark | <!--n:level1:probe_sparks:d-->0<!--/n--> |
-| Missed deadlines in <!--n:level1:decisions:d-->88,224<!--/n--> spark decisions | <!--n:level1:missed_deadlines:d-->0<!--/n--> |
-| Times the safety core had to cut an output | <!--n:level1:safety_cuts:d-->5<!--/n--> |
+| Missed deadlines in <!--n:level1:decisions:d-->91,139<!--/n--> spark decisions | <!--n:level1:missed_deadlines:d-->0<!--/n--> |
+| Times the safety core had to cut an output | <!--n:level1:safety_cuts:d-->0<!--/n--> |
 
 A conventional ECU starts in under a second, because a person typed in what COLDREAD spends seven seconds finding out. That is the trade.
 
-The numbers that are not flattering are in the table on purpose: heavy knocks happened, three engines stalled before the run ended, and coils were over-charged for <!--n:level1:coil_over_ticks:d-->509<!--/n--> ticks in total because the ECU does not yet find a coil's saturation current.
+The numbers that are not flattering are in the table on purpose: heavy knocks happened, and coils were over-charged for <!--n:level1:coil_over_ticks:d-->488<!--/n--> ticks of 50 microseconds in total, because the ECU does not find a coil's saturation current.
+
+## Level 2, measured
+
+<!--n:level2:engines:d-->120<!--/n--> simulated engines. One to eight cylinders, even and odd firing, every wire shuffled, extra wires that mean nothing. Command: `coldread-bench level2`. File: [level2.json](docs/results/level2.json).
+
+| | |
+|---|---|
+| Identified wrongly, and confident | **<!--n:level2:identified_wrong.count:d-->0<!--/n-->** of <!--n:level2:identified_wrong.of:d-->120<!--/n--> (95 % interval up to <!--n:level2:identified_wrong.ci95_hi:pct1-->3.1 %<!--/n-->) |
+| Identified correctly, down to every coil and injector | <!--n:level2:identified_correct.count:d-->107<!--/n--> of <!--n:level2:identified_correct.of:d-->120<!--/n--> |
+| Refused, in plain words | <!--n:level2:refused.count:d-->10<!--/n--> |
+| Never got going | <!--n:level2:unfinished.count:d-->3<!--/n--> |
+| Wires right / wrong / left unknown | <!--n:level2:wires_correct.count:d-->4,013<!--/n--> / <!--n:level2:wires_wrong.count:d-->3<!--/n--> / <!--n:level2:wires_unknown.count:d-->64<!--/n--> |
+| Cranking until it runs, cold / warm, median | <!--n:level2:crank_to_running_cold_s.median:1-->7.5<!--/n--> s / <!--n:level2:crank_to_running_warm_s.median:1-->6.8<!--/n--> s |
+| Kick-backs / sparks into an open intake / test pulses that sparked | <!--n:level2:kickbacks:d-->0<!--/n--> / <!--n:level2:backfires:d-->0<!--/n--> / <!--n:level2:probe_sparks:d-->0<!--/n--> |
+| Missed deadlines in <!--n:level2:decisions:d-->210,949<!--/n--> spark decisions | <!--n:level2:missed_deadlines:d-->0<!--/n--> |
+
+Every refusal here has the same reason: a coarse trigger wheel on a close-firing engine leaves too few teeth to place top dead centre. The engines that never got going are small ones that catch and die.
+
+### Pull a sensor while it runs
+
+Each engine is copied at one instant, one plug is pulled in each copy, and it is compared with the copy where nothing was pulled. Torque is relative to that copy. Command: `coldread-bench loss`.
+
+| Pulled | Still running | Torque, part throttle | Torque, more throttle |
+|---|---|---|---|
+| Manifold pressure | <!--n:loss:cases.pressure.still_running:d-->18<!--/n--> of <!--n:loss:cases.pressure.engines:d-->19<!--/n--> | <!--n:loss:cases.pressure.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.pressure.more_torque_ratio.median:pct-->101 %<!--/n--> |
+| One throttle track | <!--n:loss:cases.throttle1.still_running:d-->19<!--/n--> of <!--n:loss:cases.throttle1.engines:d-->19<!--/n--> | <!--n:loss:cases.throttle1.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.throttle1.more_torque_ratio.median:pct-->100 %<!--/n--> |
+| Both throttle tracks | <!--n:loss:cases.throttle_all.still_running:d-->19<!--/n--> of <!--n:loss:cases.throttle_all.engines:d-->19<!--/n--> | <!--n:loss:cases.throttle_all.part_torque_ratio.median:pct-->60 %<!--/n--> | <!--n:loss:cases.throttle_all.more_torque_ratio.median:pct-->36 %<!--/n--> |
+| One pedal track | <!--n:loss:cases.pedal1.still_running:d-->19<!--/n--> of <!--n:loss:cases.pedal1.engines:d-->19<!--/n--> | <!--n:loss:cases.pedal1.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.pedal1.more_torque_ratio.median:pct-->100 %<!--/n--> |
+| Both pedal tracks | <!--n:loss:cases.pedal_all.still_running:d-->19<!--/n--> of <!--n:loss:cases.pedal_all.engines:d-->19<!--/n--> | <!--n:loss:cases.pedal_all.part_torque_ratio.median:pct-->30 %<!--/n--> | <!--n:loss:cases.pedal_all.more_torque_ratio.median:pct-->14 %<!--/n--> |
+| Coolant temperature | <!--n:loss:cases.temperature.still_running:d-->19<!--/n--> of <!--n:loss:cases.temperature.engines:d-->19<!--/n--> | <!--n:loss:cases.temperature.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.temperature.more_torque_ratio.median:pct-->100 %<!--/n--> |
+| Wideband | <!--n:loss:cases.mixture.still_running:d-->19<!--/n--> of <!--n:loss:cases.mixture.engines:d-->19<!--/n--> | <!--n:loss:cases.mixture.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.mixture.more_torque_ratio.median:pct-->99 %<!--/n--> |
+| All knock sensors | <!--n:loss:cases.knock.still_running:d-->19<!--/n--> of <!--n:loss:cases.knock.engines:d-->19<!--/n--> | <!--n:loss:cases.knock.part_torque_ratio.median:pct-->98 %<!--/n--> | <!--n:loss:cases.knock.more_torque_ratio.median:pct-->98 %<!--/n--> |
+| Cam sensor | <!--n:loss:cases.cam.still_running:d-->13<!--/n--> of <!--n:loss:cases.cam.engines:d-->13<!--/n--> | <!--n:loss:cases.cam.part_torque_ratio.median:pct-->100 %<!--/n--> | <!--n:loss:cases.cam.more_torque_ratio.median:pct-->100 %<!--/n--> |
+| Crank sensor | <!--n:loss:cases.crank.still_running:d-->0<!--/n--> of <!--n:loss:cases.crank.engines:d-->19<!--/n-->: engine off, on purpose | silent within <!--n:loss:cases.crank.off_ms_worst:1-->6.7<!--/n--> ms | |
+
+Without the pressure sensor it runs on the pressure inside its own simulated engine. Without either throttle track it lets go of the throttle and holds the speed with spark and fuel. Without the crank sensor nothing can stand in, so it stops.
+
+### Doctor mode
+
+One part is worn from nothing to full size in a minute of idling. Real wear takes months. Command: `coldread-bench doctor`.
+
+| Fault | Full size | Noticed | Right part and cylinder | Size when noticed, median |
+|---|---|---|---|---|
+| Clogged injector | <!--n:doctor:faults.clogged.full_size:s-->40 % less flow<!--/n--> | <!--n:doctor:faults.clogged.noticed.count:d-->10<!--/n--> of <!--n:doctor:faults.clogged.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.clogged.right.count:d-->8<!--/n--> | <!--n:doctor:faults.clogged.size_when_noticed.median:pct-->38 %<!--/n--> |
+| Leaking injector | <!--n:doctor:faults.leaking.full_size:s-->0.8 % of its open flow when shut<!--/n--> | <!--n:doctor:faults.leaking.noticed.count:d-->10<!--/n--> of <!--n:doctor:faults.leaking.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.leaking.right.count:d-->8<!--/n--> | <!--n:doctor:faults.leaking.size_when_noticed.median:pct-->48 %<!--/n--> |
+| Falling compression | <!--n:doctor:faults.compression.full_size:s-->blow-by ten times normal<!--/n--> | <!--n:doctor:faults.compression.noticed.count:d-->9<!--/n--> of <!--n:doctor:faults.compression.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.compression.right.count:d-->6<!--/n--> | <!--n:doctor:faults.compression.size_when_noticed.median:pct-->100 %<!--/n--> |
+| Weak ignition | <!--n:doctor:faults.ignition.full_size:s-->60 % less spark energy<!--/n--> | <!--n:doctor:faults.ignition.noticed.count:d-->11<!--/n--> of <!--n:doctor:faults.ignition.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.ignition.right.count:d-->11<!--/n--> | <!--n:doctor:faults.ignition.size_when_noticed.median:pct-->23 %<!--/n--> |
+| Air leak | <!--n:doctor:faults.air_leak.full_size:s-->leak twice the shut-throttle flow<!--/n--> | <!--n:doctor:faults.air_leak.noticed.count:d-->11<!--/n--> of <!--n:doctor:faults.air_leak.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.air_leak.right.count:d-->10<!--/n--> | <!--n:doctor:faults.air_leak.size_when_noticed.median:pct-->27 %<!--/n--> |
+| Drifting pressure sensor | <!--n:doctor:faults.pressure.full_size:s-->reads 20 % high<!--/n--> | <!--n:doctor:faults.pressure.noticed.count:d-->11<!--/n--> of <!--n:doctor:faults.pressure.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.pressure.right.count:d-->10<!--/n--> | <!--n:doctor:faults.pressure.size_when_noticed.median:pct-->44 %<!--/n--> |
+| Drifting throttle sensor | <!--n:doctor:faults.throttle.full_size:s-->one track 0.3 V high<!--/n--> | <!--n:doctor:faults.throttle.noticed.count:d-->10<!--/n--> of <!--n:doctor:faults.throttle.noticed.of:d-->11<!--/n--> | <!--n:doctor:faults.throttle.right.count:d-->9<!--/n--> | <!--n:doctor:faults.throttle.size_when_noticed.median:pct-->35 %<!--/n--> |
+
+False alarms: <!--n:doctor:false_alarms:d-->1<!--/n--> in <!--n:doctor:healthy_hours:1-->0.4<!--/n--> hours of healthy running.
 
 ## How it wakes up
 

@@ -49,9 +49,9 @@ The last column is one real planning call per row, made by `coldread-bench budge
 
 Measured on the development engines (simulated), Level 1:
 
-- Missed deadlines: <!--n:level1:missed_deadlines:d-->0<!--/n--> in <!--n:level1:decisions:d-->88,224<!--/n--> decisions.
+- Missed deadlines: <!--n:level1:missed_deadlines:d-->0<!--/n--> in <!--n:level1:decisions:d-->91,139<!--/n--> decisions.
 - Share of decisions with a truncated fan: <!--n:level1:truncated_share:pct1-->0.0 %<!--/n-->.
-- Largest share of the budget any decision used, median over engines: <!--n:level1:budget_use_max.median:pct-->58 %<!--/n-->.
+- Largest share of the budget any decision used, median over engines: <!--n:level1:budget_use_max.median:pct-->59 %<!--/n-->.
 
 Engines with more cylinders have less time and get a truncated fan much more often. Those numbers are in the Level 2 results.
 
