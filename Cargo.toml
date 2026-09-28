@@ -10,6 +10,8 @@ members = [
     "crates/engines-dev",
     "crates/engines-sealed",
     "crates/bench",
+    "crates/link",
+    "firmware/desk",
 ]
 
 [workspace.package]

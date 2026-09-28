@@ -1,0 +1,10 @@
+[package]
+name = "coldread-link"
+description = "The outside world: CAN that is only ever read from, and signed updates with rollback protection."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ed25519-dalek = { version = "=2.2.0", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
