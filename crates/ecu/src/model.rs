@@ -305,7 +305,7 @@ impl Model {
             kappa: 0.0,
             tq: Rls::new([0.0, 0.0, 0.0], [1.0e6, 1.0e8, 1.0e6], 0.02),
             // Prior from the shape of flame travel: slower in crank angle at speed and at light load.
-            mbt: Rls::new([8.0, 4.0, 18.0], [16.0, 1.0, 25.0], 0.02),
+            mbt: Rls::new([10.0, 4.0, 26.0], [16.0, 1.0, 25.0], 0.02),
             knock: KnockBelief::prior(),
             k_spark: 4.0e-4,
             v_baro,
@@ -362,8 +362,10 @@ impl Model {
     }
     /// A fixed reference for spark timing, used only to give the knock belief a stable axis:
     /// knock depends on where the spark really is, not on where best torque is believed to be.
+    /// The numbers are the general shape for petrol engines (flames need more crank angle at
+    /// speed and in thin charges), set from the development engines.
     pub fn adv_ref(n: f32, load: f32) -> f32 {
-        8.0 + 4.0 * n + 18.0 * (1.0 - load.min(1.0))
+        10.0 + 4.0 * n + 26.0 * (1.0 - load.min(1.0))
     }
     /// Best-torque advance the model believes in. It is learned, but never allowed more than
     /// 12 degrees from the reference: the evidence for it is weak (see docs/identifiability.md),

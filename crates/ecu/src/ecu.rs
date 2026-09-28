@@ -1674,7 +1674,15 @@ impl Ecu {
                 let k_ev = 1.0 - expf(-(120.0 / self.rpm().max(100.0)) / self.film_tau());
                 self.ff_charge = (1.0 - self.film_x()) * inj + self.ff_film * k_ev;
                 self.ff_film += self.film_x() * inj - self.ff_film * k_ev;
-                if !self.ff_hit_this_cycle {
+                if self.ff_lit > 0.0 {
+                    // It has lit once: feed what it burned, not what it took to light it.
+                    let want = self.fuel_per_volt * self.map_mean();
+                    let inject = ((want - self.ff_film * k_ev) / (1.0 - self.film_x())).clamp(0.4 * want, 2.0 * want);
+                    self.ff_pw = self.dead_time_us() + inject / self.told.inj_flow;
+                    if !self.ff_hit_this_cycle {
+                        self.fuel_per_volt *= 1.1;
+                    }
+                } else if !self.ff_hit_this_cycle {
                     self.ff_pw *= 1.3;
                 }
                 self.ff_hit_this_cycle = false;
@@ -1814,21 +1822,20 @@ impl Ecu {
             self.ff_hits[prev] = self.ff_hits[prev].saturating_add(1);
             self.ff_hit_this_cycle = true;
             if self.ff_lit == 0.0 {
+                // The charge grew every cycle until it lit. On the development engines the first
+                // charge to light is, on average, a little lean of what the air needs. Fuel and
+                // pressure are both taken from this very firing: from here on the engine speeds
+                // up, the pressure falls, and a pulse sized for cranking would drown it.
                 self.ff_lit = self.ff_charge.max(1.0e-4);
+                self.fuel_per_volt = 1.15 * self.ff_lit / self.map_mean().max(0.3);
+                self.fpv_start = self.fuel_per_volt;
             }
             if self.ff_hits[prev] >= 2 {
                 let o = self.probe.wiring.inj[0];
                 self.inj_of[prev] = o;
                 self.inj_conf[prev] = 0.9;
                 self.methods.test_fire = true;
-                // The charge grew by a third each cycle until it lit. Petrol lights at the lean end
-                // somewhere between 1.6 and 1.25 times the air it needs, so the charge that lit was
-                // near 1.4. That is the first measurement of how much air this cylinder takes, and
-                // per volt of manifold pressure it is the first air model: fuel follows pressure.
-                let v = self.map_mean().max(0.3);
-                self.fuel_per_volt = 1.4 * self.ff_lit / v;
-                self.fpv_start = self.fuel_per_volt;
-                self.pw_us = self.pulse_for(self.fuel_per_volt * v, self.rpm());
+                self.pw_us = self.pulse_for(self.fuel_per_volt * self.map_mean(), self.rpm());
                 self.adv_base = -self.late_deg;
                 self.adv_sent = self.adv_base;
                 self.start_events = 0;

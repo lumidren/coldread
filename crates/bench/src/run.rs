@@ -147,9 +147,10 @@ pub fn trace(rig: &Rig) {
     let (e, x) = (&rig.ecu, rig.engine.truth());
     let c = x.counters;
     println!(
-        "t {:6.2} {:?}/{:?} rpm {:5.0}>{:4.0} map {:5.1} v {:.2}~{:.2} thr {:.3}>{:.3} adv {:5.1} pw {:5.0} lam {:.2}/{:.2} (true {:.2}) cut {} ped {:.2} trim {:.2} drag {:5.0} Tind {:6.1} burn {} mis {} hold {:?} cuts {} rdy {:08b} doc {:.1}/{} lost {:?}",
+        "t {:6.2} {:?}/{:?} rpm {:5.0}>{:4.0} map {:5.1} v {:.2}~{:.2} thr {:.3}>{:.3} adv {:5.1} pw {:5.0} lam {:.2}/{:.2} (true {:.2}) cut {} ped {:.2} trim {:.2} drag {:5.0} Tind {:6.1} burn {} mis {} hold {:?} cuts {} rdy {:08b} doc {:.1}/{} lost {:?} cyl {}",
         t, e.phase, e.mode, x.rpm, e.idle_now, x.map_pa / 1000.0, rig.last_in.an_v[e.map_pin.min(11) as usize], e.v_hat, x.throttle, e.thr_target, e.adv_sent, e.pw_us, e.lam_meas, e.lam_target, x.lambda_exh, e.fuel_cut as u8,
-        e.pedal(), e.trim, e.model.drag, x.torque_ind, c.burns, c.misfires, rig.safety.hold(true), rig.safety.trips.held_cuts, e.ready_flags, e.doctor.learned(), e.doctor.windows, e.lost
+        e.pedal(), e.trim, e.model.drag, x.torque_ind, c.burns, c.misfires, rig.safety.hold(true), rig.safety.trips.held_cuts, e.ready_flags, e.doctor.learned(), e.doctor.windows, e.lost,
+        x.cyl[..rig.engine.spec().n_cyl].iter().map(|c| format!("[{:.2} {:.2} {:.0}mg {}]", c.lambda, c.residual, c.air_kg * 1.0e6, c.cycles)).collect::<String>()
     );
 }
 

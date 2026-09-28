@@ -283,7 +283,7 @@ mod tests {
         m.thr.w = [300.0, 8000.0, 90_000.0];
         m.kappa = 0.004;
         m.tq.w = [220.0, 1500.0, 500.0];
-        m.mbt.w = [10.0, 4.0, 18.0];
+        m.mbt.w = [10.0, 4.0, 26.0];
         // An engine that has been shown not to knock.
         m.knock.w = [-6.0, 4.0, 4.0, -0.6];
         m
