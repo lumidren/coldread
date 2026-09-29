@@ -835,7 +835,9 @@ impl Ecu {
     /// the port wall, and part of what is already there evaporates into this charge.
     fn pulse_for(&self, want: f32, rpm: f32) -> f32 {
         let k_ev = 1.0 - expf(-(120.0 / rpm.max(100.0)) / self.film_tau());
-        if !self.features.wall_film {
+        // Only once the model has the controls. During a start the film is a guess on top of a
+        // guess, and measured on the development engines it made starts worse.
+        if !self.features.wall_film || self.mode != ControlMode::Futures {
             return (self.dead_time_us() + want / self.told.inj_flow).clamp(self.dead_time_us() + 150.0, pins::INJ_MAX_ON_US as f32);
         }
         let inject = ((want - self.film * k_ev) / (1.0 - self.film_x())).clamp(FILM_LO * want, FILM_HI * want);

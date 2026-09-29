@@ -8,10 +8,12 @@
 //! stopped and resumed: finished engines are not run again), then a summary file.
 //! All engines are simulated. The sealed set is not reachable from these commands.
 
+mod ablate;
 mod compare;
 mod doctor;
 mod loss;
 mod run;
+mod sealed;
 mod stats;
 
 use coldread_ecu::Phase;
@@ -429,6 +431,31 @@ fn main() {
         }
         "budget" => budget(&a),
         "level3" => level(&a, "level3", Level::Three, 120, "Level 3: as Level 2, with four in ten engines turbocharged. Development engines."),
+        "ablate" => {
+            let n = a.n.unwrap_or(32);
+            let lines = pool("ablate", &a.out, a.threads, ablate::jobs(n), ablate::job);
+            let cmd = format!("cargo run --offline --release -p coldread-bench -- ablate --n {n}");
+            fs::write(a.out.join("ablate.json"), ablate::summary(&lines, &cmd) + "\n").unwrap();
+            println!("wrote {}", a.out.join("ablate.json").display());
+        }
+        "rehearse" => {
+            sealed::rehearse();
+            let lines = pool("rehearsal", &std::env::temp_dir().join("coldread-rehearsal"), a.threads, seeds(a.n.unwrap_or(4)), sealed::job);
+            let _ = (summarise(&lines, "", ""), sealed::traps(&lines));
+            println!("rehearsal: {} engines ran and were summarised; results are not shown on purpose", lines.len());
+        }
+        "sealed" => {
+            let n = a.n.unwrap_or(1200).max(1000);
+            sealed::open(&a.out);
+            let dir = a.out.join("sealed");
+            let lines = pool("sealed", &dir, a.threads, (0..n as u64).map(|s| (format!("{s:05}"), s)).collect(), sealed::job);
+            let cmd = format!("cargo run --offline --release -p coldread-bench -- sealed --n {n}");
+            let s = summarise(&lines, &cmd, "The sealed engines: another generator, opened once, never tuned on.");
+            let untrapped: Vec<String> = lines.iter().filter(|l| get_str(l, "trap").as_deref() == Some("None")).cloned().collect();
+            let u = summarise(&untrapped, &cmd, "Sealed engines with nothing wrong with them.");
+            fs::write(dir.join("sealed.json"), format!("{{\"traps\":{},\"sound\":{u},{}\n", sealed::traps(&lines), &s[1..])).unwrap();
+            println!("wrote {}", dir.join("sealed.json").display());
+        }
         "compare" => {
             let n = a.n.unwrap_or(32);
             let lines = pool("compare", &a.out, a.threads, seeds(n), compare::job);
@@ -456,7 +483,7 @@ fn main() {
         "level2" => level(&a, "level2", Level::Two, 120, "Level 2: 1 to 8 cylinders, odd firing, shuffled wires. Development engines."),
         "identify" => identify(&a),
         _ => {
-            eprintln!("usage: coldread-bench level1|level2|level3|compare|identify|budget|loss|doctor|one [--n N] [--threads 4] [--out docs/results]");
+            eprintln!("usage: coldread-bench level1|level2|level3|compare|ablate|rehearse|sealed|identify|budget|loss|doctor|one [--n N] [--threads 4] [--out docs/results]");
             std::process::exit(2);
         }
     }

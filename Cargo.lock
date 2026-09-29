@@ -37,6 +37,7 @@ dependencies = [
  "coldread-safety",
  "coldread-wire",
  "engines-dev",
+ "engines-sealed",
  "hidden-engine",
 ]
 

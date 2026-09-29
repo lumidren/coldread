@@ -178,3 +178,19 @@ fn nothing_true_about_the_engine_reaches_the_ecu_through_the_rig() {
         assert!(!code_only(&ecu).contains(word), "ecu.rs mentions '{word}'");
     }
 }
+
+#[test]
+fn only_the_sealed_run_can_reach_the_sealed_engines() {
+    let r = root();
+    for krate in ["wire", "ecu", "safety", "hidden-engine", "engines-dev", "rig", "app", "link"] {
+        assert!(!deps(&r.join(format!("crates/{krate}/Cargo.toml"))).contains(&"engines-sealed".to_string()), "{krate} can see the sealed engines");
+    }
+    for (name, src) in sources(&r.join("crates/bench/src")) {
+        assert!(name == "sealed.rs" || !src.contains("engines_sealed"), "{name} uses the sealed generator");
+    }
+    // The firmware program for COLDREAD names no engine and no referee.
+    let fw = code_only(&fs::read_to_string(r.join("firmware/desk/src/bin/coldread-fw.rs")).unwrap());
+    for word in ["hidden_engine", "engines_dev", "coldread_rig", "judge"] {
+        assert!(!fw.contains(word), "coldread-fw mentions '{word}'");
+    }
+}

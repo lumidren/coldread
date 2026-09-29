@@ -16,3 +16,4 @@ coldread-safety = { path = "../safety" }
 coldread-rig = { path = "../rig" }
 hidden-engine = { path = "../hidden-engine" }
 engines-dev = { path = "../engines-dev" }
+engines-sealed = { path = "../engines-sealed" }

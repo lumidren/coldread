@@ -14,11 +14,13 @@ pub struct Script {
     pub settle_cap_s: f64,
     /// Drive part: in gear, part throttle, full throttle, lift.
     pub drive: bool,
+    /// After the drive, pull the pressure sensor and see whether the engine lives.
+    pub lose_pressure: bool,
 }
 
 impl Default for Script {
     fn default() -> Self {
-        Script { settle_cap_s: 60.0, drive: true }
+        Script { settle_cap_s: 60.0, drive: true, lose_pressure: false }
     }
 }
 
@@ -100,6 +102,8 @@ pub struct RunResult {
     pub part_torque: f64,
     pub part_rpm: f64,
     pub part_lambda: f64,
+    /// Scatter of the mixture over the whole part-throttle leg, tip-in included.
+    pub part_lambda_sd: f64,
     pub wot_torque: f64,
     pub wot_rpm: f64,
     pub wot_lambda: f64,
@@ -129,6 +133,8 @@ pub struct RunResult {
     pub mbt_windows: u32,
     pub mbt_dropped: u32,
     pub engine_s: f64,
+    /// Alive six seconds after losing the pressure sensor. None if it was never pulled.
+    pub survived_loss: Option<bool>,
 }
 
 /// CR_TRACE="from,to,step" (seconds) prints what is happening inside a run.
@@ -156,6 +162,11 @@ pub fn trace(rig: &Rig) {
 
 /// Wake, start, settle, drive.
 pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
+    run_with(spec, seed, script, coldread_ecu::Features::ALL)
+}
+
+/// The same with some of the ECU's abilities switched off.
+pub fn run_with(spec: EngineSpec, seed: u64, script: Script, features: coldread_ecu::Features) -> RunResult {
     let label = spec.label.clone();
     let n_true = spec.n_cyl;
     let start_c = spec.t_coolant0 - 273.15;
@@ -165,6 +176,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     let full_cyl_mg = disp / spec.n_cyl as f64 * spec.p_amb / (287.0 * spec.t_amb) * 1.0e6;
     let load = Load::for_engine(&spec);
     let mut rig = Rig::new(spec, seed);
+    rig.ecu.features = features;
     let dt = 50.0e-6;
     let mut t_wires = None;
     let mut first_burn = None;
@@ -210,6 +222,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
 
     let mut idle = Stat::default();
     let mut idle_lam = Stat::default();
+    let mut part_all = Stat::default();
     let mut part = [Stat::default(), Stat::default(), Stat::default()];
     let mut wot = [Stat::default(), Stat::default(), Stat::default(), Stat::default()];
     let alive = |rig: &Rig| rig.ecu.phase == Phase::Running;
@@ -246,6 +259,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
     if script.drive && alive(&rig) {
         rig.human.pedal = 0.3;
         span(&mut rig, 8.0, Some(&mut |r: &Rig, at| {
+            part_all.add(r.engine.truth().lambda_exh.min(2.0));
             if at > 5.0 {
                 let t = r.engine.truth();
                 part[0].add(t.torque_ind - t.torque_fric);
@@ -268,7 +282,18 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         span(&mut rig, 3.0, None, false, &mut confirmed, &mut futures);
     }
 
+    let mut survived_loss = None;
     let v = judge(&rig);
+    let t = rig.engine.truth();
+    if script.lose_pressure && rig.ecu.phase == Phase::Running {
+        if let Some(a) = (0..coldread_wire::N_AN).find(|&a| rig.engine.spec().an_src[a] == hidden_engine::AnSrc::Map) {
+            let mut r = rig.clone();
+            r.auto_key = false;
+            r.human.pulled_an |= 1 << a;
+            r.run(6.0);
+            survived_loss = Some(r.ecu.phase == Phase::Running);
+        }
+    }
     let mut wires = [0u32; 3];
     for w in v.out.iter().chain(v.an.iter()).chain(v.din.iter()) {
         match w {
@@ -277,7 +302,6 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
             Wire::Unknown => wires[2] += 1,
         }
     }
-    let t = rig.engine.truth();
     let c = t.counters;
     let st = rig.ecu.futures.stats;
     let m = rig.ecu.methods;
@@ -309,6 +333,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         part_torque: part[0].mean(),
         part_rpm: part[1].mean(),
         part_lambda: part[2].mean(),
+        part_lambda_sd: part_all.sd(),
         wot_torque: wot[0].mean(),
         wot_rpm: wot[1].mean(),
         wot_lambda: wot[2].mean(),
@@ -337,6 +362,7 @@ pub fn run(spec: EngineSpec, seed: u64, script: Script) -> RunResult {
         mbt_windows: rig.ecu.mbt_windows,
         mbt_dropped: rig.ecu.mbt_dropped,
         engine_s: rig.time_s(),
+        survived_loss,
     }
 }
 
@@ -383,6 +409,7 @@ impl RunResult {
             ("part_torque", num(self.part_torque)),
             ("part_rpm", num(self.part_rpm)),
             ("part_lambda", num(self.part_lambda)),
+            ("part_lambda_sd", num(self.part_lambda_sd)),
             ("wot_torque", num(self.wot_torque)),
             ("wot_rpm", num(self.wot_rpm)),
             ("wot_lambda", num(self.wot_lambda)),
@@ -415,6 +442,7 @@ impl RunResult {
             ("mbt_windows", num(self.mbt_windows as f64)),
             ("mbt_dropped", num(self.mbt_dropped as f64)),
             ("engine_s", num(self.engine_s)),
+            ("survived_loss", self.survived_loss.map_or("null".into(), |s| num(s as u8 as f64))),
         ])
     }
 }
