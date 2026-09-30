@@ -42,62 +42,51 @@ Four things. The fuel type. A safe rev ceiling. The flow rate of the injectors i
 
 Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed plugs. Everything else can be plugged in anywhere inside its group: 18 outputs, 12 analogue inputs, 4 digital inputs.
 
-## Where it stands
+## The sealed test
 
-| Level | What | State |
+<!--n:sealed:engines:d-->pending<!--/n--> simulated engines COLDREAD had never seen, from a generator with habits the development engines do not have: series-wound starters, wheels off centre, cylinders already worn, ethanol in the petrol, sticky throttles, broken looms. The seed was drawn before the ECU was written and only [its hash](docs/sealed-seed.sha256) was in the repo. The ECU was frozen, the set was opened once, and nothing was changed afterwards.
+
+| | All | Engines with nothing wrong with them |
 |---|---|---|
-| 1 | Four cylinders, port injection, naturally aspirated, correct wiring. Identify, start, run. App end to end. | `DONE` |
-| 2 | 1 to 8 cylinders, odd firing, shuffled wires, sensor loss, cold start, transients, doctor mode. | `DONE` |
-| 3 | Board pair, desk rig as two processes, turbo engines, sealed final test on 1,000+ hidden engines. | `PLANNED`. Seed unopened, hash in [docs/sealed-seed.sha256](docs/sealed-seed.sha256) |
+| **Identified wrongly, and confident** | **<!--n:sealed:identified_wrong.count:d-->pending<!--/n-->** of <!--n:sealed:identified_wrong.of:d-->pending<!--/n--> (95 % interval <!--n:sealed:identified_wrong.ci95_lo:pct1-->pending<!--/n--> to <!--n:sealed:identified_wrong.ci95_hi:pct1-->pending<!--/n-->) | **<!--n:sealed:sound.identified_wrong.count:d-->pending<!--/n-->** of <!--n:sealed:sound.identified_wrong.of:d-->pending<!--/n--> |
+| Identified correctly, down to every coil and injector | <!--n:sealed:identified_correct.count:d-->pending<!--/n--> (<!--n:sealed:identified_correct.share:pct-->pending<!--/n-->) | <!--n:sealed:sound.identified_correct.count:d-->pending<!--/n--> (<!--n:sealed:sound.identified_correct.share:pct-->pending<!--/n-->) |
+| Refused, in plain words | <!--n:sealed:refused.count:d-->pending<!--/n--> | <!--n:sealed:sound.refused.count:d-->pending<!--/n--> |
+| Never finished | <!--n:sealed:unfinished.count:d-->pending<!--/n--> | <!--n:sealed:sound.unfinished.count:d-->pending<!--/n--> |
+| Wires right / wrong / left unknown | <!--n:sealed:wires_correct.count:d-->pending<!--/n--> / <!--n:sealed:wires_wrong.count:d-->pending<!--/n--> / <!--n:sealed:wires_unknown.count:d-->pending<!--/n--> | <!--n:sealed:sound.wires_correct.count:d-->pending<!--/n--> / <!--n:sealed:sound.wires_wrong.count:d-->pending<!--/n--> / <!--n:sealed:sound.wires_unknown.count:d-->pending<!--/n--> |
+| Cranking until it runs, cold / warm, median | <!--n:sealed:crank_to_running_cold_s.median:1-->pending<!--/n--> s / <!--n:sealed:crank_to_running_warm_s.median:1-->pending<!--/n--> s | <!--n:sealed:sound.crank_to_running_cold_s.median:1-->pending<!--/n--> s / <!--n:sealed:sound.crank_to_running_warm_s.median:1-->pending<!--/n--> s |
+| Kicked backwards / lit with the intake open | <!--n:sealed:kickbacks:d-->pending<!--/n--> / <!--n:sealed:backfires:d-->pending<!--/n--> | <!--n:sealed:sound.kickbacks:d-->pending<!--/n--> / <!--n:sealed:sound.backfires:d-->pending<!--/n--> |
+| Knocks per 1000 firings (heavy ones in total) | <!--n:sealed:knock_per_1000_burns:2-->pending<!--/n--> (<!--n:sealed:knock_heavy:d-->pending<!--/n-->) | <!--n:sealed:sound.knock_per_1000_burns:2-->pending<!--/n--> (<!--n:sealed:sound.knock_heavy:d-->pending<!--/n-->) |
+| Top dead centre inside its own three-sigma claim | <!--n:sealed:tdc_inside_own_claim.count:d-->pending<!--/n--> of <!--n:sealed:tdc_inside_own_claim.of:d-->pending<!--/n--> | <!--n:sealed:sound.tdc_inside_own_claim.count:d-->pending<!--/n--> of <!--n:sealed:sound.tdc_inside_own_claim.of:d-->pending<!--/n--> |
+| Missed deadlines, in how many spark decisions | <!--n:sealed:missed_deadlines:d-->pending<!--/n--> in <!--n:sealed:decisions:d-->pending<!--/n--> | <!--n:sealed:sound.missed_deadlines:d-->pending<!--/n--> in <!--n:sealed:sound.decisions:d-->pending<!--/n--> |
 
-## Level 1, measured
+One in twelve sealed engines carried a fault that ought to stop it:
 
-<!--n:level1:engines:d-->40<!--/n--> simulated development engines. Four cylinders, 250 to 650 cc each, six kinds of trigger wheel, with and without a cam sensor, half started at 20 C and half at 85 C. Command: `cargo run --offline --release -p coldread-bench -- level1`. Files: [level1.json](docs/results/level1.json), [level1.jsonl](docs/results/level1.jsonl).
+| Fault on the loom | Engines | Refused | Correct anyway | Wrong | Not finished |
+|---|---|---|---|---|---|
+| A coil with its own igniter | <!--n:sealed:traps.SmartCoil.engines:d-->pending<!--/n--> | <!--n:sealed:traps.SmartCoil.refused:d-->pending<!--/n--> | <!--n:sealed:traps.SmartCoil.correct:d-->pending<!--/n--> | <!--n:sealed:traps.SmartCoil.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.SmartCoil.unfinished:d-->pending<!--/n--> |
+| Low-resistance injectors | <!--n:sealed:traps.LowResistanceInjector.engines:d-->pending<!--/n--> | <!--n:sealed:traps.LowResistanceInjector.refused:d-->pending<!--/n--> | <!--n:sealed:traps.LowResistanceInjector.correct:d-->pending<!--/n--> | <!--n:sealed:traps.LowResistanceInjector.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.LowResistanceInjector.unfinished:d-->pending<!--/n--> |
+| No manifold pressure sensor | <!--n:sealed:traps.NoPressureSensor.engines:d-->pending<!--/n--> | <!--n:sealed:traps.NoPressureSensor.refused:d-->pending<!--/n--> | <!--n:sealed:traps.NoPressureSensor.correct:d-->pending<!--/n--> | <!--n:sealed:traps.NoPressureSensor.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.NoPressureSensor.unfinished:d-->pending<!--/n--> |
+| An injector not connected | <!--n:sealed:traps.DeadInjector.engines:d-->pending<!--/n--> | <!--n:sealed:traps.DeadInjector.refused:d-->pending<!--/n--> | <!--n:sealed:traps.DeadInjector.correct:d-->pending<!--/n--> | <!--n:sealed:traps.DeadInjector.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.DeadInjector.unfinished:d-->pending<!--/n--> |
+| An extra tooth on the wheel | <!--n:sealed:traps.ExtraTooth.engines:d-->pending<!--/n--> | <!--n:sealed:traps.ExtraTooth.refused:d-->pending<!--/n--> | <!--n:sealed:traps.ExtraTooth.correct:d-->pending<!--/n--> | <!--n:sealed:traps.ExtraTooth.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.ExtraTooth.unfinished:d-->pending<!--/n--> |
+| A wheel with no gap | <!--n:sealed:traps.NoGap.engines:d-->pending<!--/n--> | <!--n:sealed:traps.NoGap.refused:d-->pending<!--/n--> | <!--n:sealed:traps.NoGap.correct:d-->pending<!--/n--> | <!--n:sealed:traps.NoGap.wrong:d-->pending<!--/n--> | <!--n:sealed:traps.NoGap.unfinished:d-->pending<!--/n--> |
 
-| | |
-|---|---|
-| Identified wrongly, and confident | **<!--n:level1:identified_wrong.count:d-->0<!--/n-->** of <!--n:level1:identified_wrong.of:d-->40<!--/n--> (95 % interval up to <!--n:level1:identified_wrong.ci95_hi:pct1-->8.8 %<!--/n-->) |
-| Identified correctly: wheel, cylinder count, firing angles, every coil and injector on its cylinder | <!--n:level1:identified_correct.count:d-->40<!--/n--> of <!--n:level1:identified_correct.of:d-->40<!--/n--> |
-| Refused | <!--n:level1:refused.count:d-->0<!--/n--> |
-| Not finished when the run ended | <!--n:level1:unfinished.count:d-->0<!--/n--> |
-| Started | <!--n:level1:started.count:d-->40<!--/n--> of <!--n:level1:started.of:d-->40<!--/n--> |
-| Wires identified correctly / wrongly / left unknown | <!--n:level1:wires_correct.count:d-->1,360<!--/n--> / <!--n:level1:wires_wrong.count:d-->0<!--/n--> / <!--n:level1:wires_unknown.count:d-->0<!--/n--> |
-| Cranking until it runs, cold, median (10th to 90th percentile) | <!--n:level1:crank_to_running_cold_s.median:1-->8.3<!--/n--> s (<!--n:level1:crank_to_running_cold_s.p10:1-->7.4<!--/n--> to <!--n:level1:crank_to_running_cold_s.p90:1-->9.1<!--/n-->) |
-| Cranking until it runs, warm | <!--n:level1:crank_to_running_warm_s.median:1-->6.8<!--/n--> s (<!--n:level1:crank_to_running_warm_s.p10:1-->6.3<!--/n--> to <!--n:level1:crank_to_running_warm_s.p90:1-->7.6<!--/n-->) |
-| Key-on until every output is confirmed on its cylinder | <!--n:level1:key_to_confirmed_s.median:1-->20.8<!--/n--> s |
-| Key-on until the futures engine has the controls | <!--n:level1:key_to_futures_s.median:1-->25.3<!--/n--> s |
-| Top dead centre error, median / 90th percentile | <!--n:level1:tdc_abs_error_deg.median:1-->2.3<!--/n--> / <!--n:level1:tdc_abs_error_deg.p90:1-->6.6<!--/n--> degrees |
-| Top dead centre inside the ECU's own three-sigma claim | <!--n:level1:tdc_inside_own_claim.count:d-->38<!--/n--> of <!--n:level1:tdc_inside_own_claim.of:d-->40<!--/n--> |
-| Idle speed scatter, median standard deviation | <!--n:level1:idle_rpm_sd.median:1-->11.1<!--/n--> rpm |
-| Misfires per 1000 firings | <!--n:level1:misfires_per_1000_burns:1-->1.8<!--/n--> |
-| Knocks per 1000 firings (heavy knocks in total) | <!--n:level1:knock_per_1000_burns:2-->1.15<!--/n--> (<!--n:level1:knock_heavy:d-->14<!--/n-->) |
-| Sparks before 60 degrees BTDC / into an open intake valve / crank kicked backwards | <!--n:level1:early_fires:d-->0<!--/n--> / <!--n:level1:backfires:d-->0<!--/n--> / <!--n:level1:kickbacks:d-->0<!--/n--> |
-| Test pulses that made a spark | <!--n:level1:probe_sparks:d-->0<!--/n--> |
-| Missed deadlines in <!--n:level1:decisions:d-->91,139<!--/n--> spark decisions | <!--n:level1:missed_deadlines:d-->0<!--/n--> |
-| Times the safety core had to cut an output | <!--n:level1:safety_cuts:d-->0<!--/n--> |
+Every failure, with causes: [docs/failures.md](docs/failures.md). Raw: [sealed.jsonl](docs/results/sealed/sealed.jsonl).
 
-A conventional ECU starts in under a second, because a person typed in what COLDREAD spends seven seconds finding out. That is the trade.
+## Against people who did it by hand
 
-The numbers that are not flattering are in the table on purpose: heavy knocks happened, and coils were over-charged for <!--n:level1:coil_over_ticks:d-->488<!--/n--> ticks of 50 microseconds in total, because the ECU does not find a coil's saturation current.
+Same engine, same speed, same throttle, on a simulated dyno, <!--n:compare:engines_reached:d-->pending<!--/n--> development engines. The perfect tune is found by trying every spark timing against the hidden truth. The table ECU is calibrated on that dyno too. COLDREAD met the engine about a minute earlier. Median (10th to 90th percentile). File: [compare.json](docs/results/compare.json).
 
-## Level 2, measured
+| | Part throttle | Full throttle |
+|---|---|---|
+| Torque against the perfect tune | <!--n:compare:points.part.torque_vs_perfect.median:pct-->pending<!--/n--> (<!--n:compare:points.part.torque_vs_perfect.p10:pct-->pending<!--/n--> to <!--n:compare:points.part.torque_vs_perfect.p90:pct-->pending<!--/n-->) | <!--n:compare:points.full.torque_vs_perfect.median:pct-->pending<!--/n--> (<!--n:compare:points.full.torque_vs_perfect.p10:pct-->pending<!--/n--> to <!--n:compare:points.full.torque_vs_perfect.p90:pct-->pending<!--/n-->) |
+| Torque against the table ECU | <!--n:compare:points.part.torque_vs_table.median:pct-->pending<!--/n--> (<!--n:compare:points.part.torque_vs_table.p10:pct-->pending<!--/n--> to <!--n:compare:points.part.torque_vs_table.p90:pct-->pending<!--/n-->) | <!--n:compare:points.full.torque_vs_table.median:pct-->pending<!--/n--> (<!--n:compare:points.full.torque_vs_table.p10:pct-->pending<!--/n--> to <!--n:compare:points.full.torque_vs_table.p90:pct-->pending<!--/n-->) |
+| Fuel for the same work, against the perfect tune | <!--n:compare:points.part.fuel_vs_perfect.median:pct-->pending<!--/n--> (<!--n:compare:points.part.fuel_vs_perfect.p10:pct-->pending<!--/n--> to <!--n:compare:points.part.fuel_vs_perfect.p90:pct-->pending<!--/n-->) | <!--n:compare:points.full.fuel_vs_perfect.median:pct-->pending<!--/n--> (<!--n:compare:points.full.fuel_vs_perfect.p10:pct-->pending<!--/n--> to <!--n:compare:points.full.fuel_vs_perfect.p90:pct-->pending<!--/n-->) |
+| Fuel for the same work, against the table ECU | <!--n:compare:points.part.fuel_vs_table.median:pct-->pending<!--/n--> (<!--n:compare:points.part.fuel_vs_table.p10:pct-->pending<!--/n--> to <!--n:compare:points.part.fuel_vs_table.p90:pct-->pending<!--/n-->) | <!--n:compare:points.full.fuel_vs_table.median:pct-->pending<!--/n--> (<!--n:compare:points.full.fuel_vs_table.p10:pct-->pending<!--/n--> to <!--n:compare:points.full.fuel_vs_table.p90:pct-->pending<!--/n-->) |
+| Spark, degrees from perfect | <!--n:compare:points.part.spark_minus_perfect_deg.median:1-->pending<!--/n--> (<!--n:compare:points.part.spark_minus_perfect_deg.p10:1-->pending<!--/n--> to <!--n:compare:points.part.spark_minus_perfect_deg.p90:1-->pending<!--/n-->) | <!--n:compare:points.full.spark_minus_perfect_deg.median:1-->pending<!--/n--> (<!--n:compare:points.full.spark_minus_perfect_deg.p10:1-->pending<!--/n--> to <!--n:compare:points.full.spark_minus_perfect_deg.p90:1-->pending<!--/n-->) |
 
-<!--n:level2:engines:d-->120<!--/n--> simulated engines. One to eight cylinders, even and odd firing, every wire shuffled, extra wires that mean nothing. Command: `coldread-bench level2`. File: [level2.json](docs/results/level2.json).
+It gives away a little torque because it finds best spark timing by feel, and stays shy of knock it has not met yet.
 
-| | |
-|---|---|
-| Identified wrongly, and confident | **<!--n:level2:identified_wrong.count:d-->0<!--/n-->** of <!--n:level2:identified_wrong.of:d-->120<!--/n--> (95 % interval up to <!--n:level2:identified_wrong.ci95_hi:pct1-->3.1 %<!--/n-->) |
-| Identified correctly, down to every coil and injector | <!--n:level2:identified_correct.count:d-->107<!--/n--> of <!--n:level2:identified_correct.of:d-->120<!--/n--> |
-| Refused, in plain words | <!--n:level2:refused.count:d-->10<!--/n--> |
-| Never got going | <!--n:level2:unfinished.count:d-->3<!--/n--> |
-| Wires right / wrong / left unknown | <!--n:level2:wires_correct.count:d-->4,013<!--/n--> / <!--n:level2:wires_wrong.count:d-->3<!--/n--> / <!--n:level2:wires_unknown.count:d-->64<!--/n--> |
-| Cranking until it runs, cold / warm, median | <!--n:level2:crank_to_running_cold_s.median:1-->7.5<!--/n--> s / <!--n:level2:crank_to_running_warm_s.median:1-->6.8<!--/n--> s |
-| Kick-backs / sparks into an open intake / test pulses that sparked | <!--n:level2:kickbacks:d-->0<!--/n--> / <!--n:level2:backfires:d-->0<!--/n--> / <!--n:level2:probe_sparks:d-->0<!--/n--> |
-| Missed deadlines in <!--n:level2:decisions:d-->210,949<!--/n--> spark decisions | <!--n:level2:missed_deadlines:d-->0<!--/n--> |
-
-Every refusal here has the same reason: a coarse trigger wheel on a close-firing engine leaves too few teeth to place top dead centre. The engines that never got going are small ones that catch and die.
-
-### Pull a sensor while it runs
+## Pull a sensor while it runs
 
 Each engine is copied at one instant, one plug is pulled in each copy, and it is compared with the copy where nothing was pulled. Torque is relative to that copy. Command: `coldread-bench loss`.
 
@@ -116,7 +105,7 @@ Each engine is copied at one instant, one plug is pulled in each copy, and it is
 
 Without the pressure sensor it runs on the pressure inside its own simulated engine. Without either throttle track it lets go of the throttle and holds the speed with spark and fuel. Without the crank sensor nothing can stand in, so it stops.
 
-### Doctor mode
+## Doctor mode
 
 One part is worn from nothing to full size in a minute of idling. Real wear takes months. Command: `coldread-bench doctor`.
 
@@ -132,7 +121,49 @@ One part is worn from nothing to full size in a minute of idling. Real wear take
 
 False alarms: <!--n:doctor:false_alarms:d-->1<!--/n--> in <!--n:doctor:healthy_hours:1-->0.4<!--/n--> hours of healthy running.
 
+## What each ability is worth
+
+The same <!--n:ablate:variants.all.engines:d-->pending<!--/n--> development engines, one ability switched off at a time. File: [ablate.json](docs/results/ablate.json).
+
+| Switched off | Identified and running | Extra turns of the key | TDC error, 90th pct | Mixture scatter, part throttle | Knocks per 1000 | Survived losing pressure |
+|---|---|---|---|---|---|---|
+| nothing | <!--n:ablate:variants.all.correct:d-->pending<!--/n--> | <!--n:ablate:variants.all.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.all.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.all.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.all.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.all.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.all.pressure_pulled:d-->pending<!--/n--> |
+| the futures engine | <!--n:ablate:variants.futures.correct:d-->pending<!--/n--> | <!--n:ablate:variants.futures.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.futures.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.futures.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.futures.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.futures.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.futures.pressure_pulled:d-->pending<!--/n--> |
+| reading the starter from battery sag | <!--n:ablate:variants.battery_sag.correct:d-->pending<!--/n--> | <!--n:ablate:variants.battery_sag.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.battery_sag.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.battery_sag.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.battery_sag.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.battery_sag.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.battery_sag.pressure_pulled:d-->pending<!--/n--> |
+| accounting for fuel on the port wall | <!--n:ablate:variants.wall_film.correct:d-->pending<!--/n--> | <!--n:ablate:variants.wall_film.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.wall_film.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.wall_film.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.wall_film.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.wall_film.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.wall_film.pressure_pulled:d-->pending<!--/n--> |
+| the search for best spark | <!--n:ablate:variants.spark_search.correct:d-->pending<!--/n--> | <!--n:ablate:variants.spark_search.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.spark_search.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.spark_search.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.spark_search.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.spark_search.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.spark_search.pressure_pulled:d-->pending<!--/n--> |
+| the belief about knock | <!--n:ablate:variants.knock_belief.correct:d-->pending<!--/n--> | <!--n:ablate:variants.knock_belief.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.knock_belief.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.knock_belief.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.knock_belief.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.knock_belief.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.knock_belief.pressure_pulled:d-->pending<!--/n--> |
+| the stand-in for pressure | <!--n:ablate:variants.stand_in.correct:d-->pending<!--/n--> | <!--n:ablate:variants.stand_in.extra_key_turns:d-->pending<!--/n--> | <!--n:ablate:variants.stand_in.tdc_abs_p90:1-->pending<!--/n-->° | <!--n:ablate:variants.stand_in.part_lambda_sd:3-->pending<!--/n--> | <!--n:ablate:variants.stand_in.knocks_per_1000:2-->pending<!--/n--> | <!--n:ablate:variants.stand_in.survived_pressure_loss:d-->pending<!--/n--> of <!--n:ablate:variants.stand_in.pressure_pulled:d-->pending<!--/n--> |
+
+Read it honestly: the internal engine earns its place when a sensor dies. The planner on top of it buys a steadier mixture, not a stronger engine. Plain loops knock less, because they are more timid.
+
+## The development engines
+
+Three populations it was built against. Commands: `coldread-bench level1`, `level2`, `level3`. Raw files in [docs/results](docs/results).
+
+| | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| What | fours, wired correctly | 1 to 8 cylinders, odd firing, shuffled | the same, four in ten turbocharged |
+| **Wrong, and confident** | **<!--n:level1:identified_wrong.count:d-->pending<!--/n-->** of <!--n:level1:identified_wrong.of:d-->pending<!--/n--> | **<!--n:level2:identified_wrong.count:d-->pending<!--/n-->** of <!--n:level2:identified_wrong.of:d-->pending<!--/n--> | **<!--n:level3:identified_wrong.count:d-->pending<!--/n-->** of <!--n:level3:identified_wrong.of:d-->pending<!--/n--> |
+| Correct | <!--n:level1:identified_correct.count:d-->pending<!--/n--> | <!--n:level2:identified_correct.count:d-->pending<!--/n--> | <!--n:level3:identified_correct.count:d-->pending<!--/n--> |
+| Refused | <!--n:level1:refused.count:d-->pending<!--/n--> | <!--n:level2:refused.count:d-->pending<!--/n--> | <!--n:level3:refused.count:d-->pending<!--/n--> |
+| Never finished | <!--n:level1:unfinished.count:d-->pending<!--/n--> | <!--n:level2:unfinished.count:d-->pending<!--/n--> | <!--n:level3:unfinished.count:d-->pending<!--/n--> |
+| Cranking until it runs, cold / warm | <!--n:level1:crank_to_running_cold_s.median:1-->pending<!--/n--> s / <!--n:level1:crank_to_running_warm_s.median:1-->pending<!--/n--> s | <!--n:level2:crank_to_running_cold_s.median:1-->pending<!--/n--> s / <!--n:level2:crank_to_running_warm_s.median:1-->pending<!--/n--> s | <!--n:level3:crank_to_running_cold_s.median:1-->pending<!--/n--> s / <!--n:level3:crank_to_running_warm_s.median:1-->pending<!--/n--> s |
+| Key-on until every output is confirmed | <!--n:level1:key_to_confirmed_s.median:1-->pending<!--/n--> s | <!--n:level2:key_to_confirmed_s.median:1-->pending<!--/n--> s | <!--n:level3:key_to_confirmed_s.median:1-->pending<!--/n--> s |
+| Top dead centre error, median / 90th percentile | <!--n:level1:tdc_abs_error_deg.median:1-->pending<!--/n-->° / <!--n:level1:tdc_abs_error_deg.p90:1-->pending<!--/n-->° | <!--n:level2:tdc_abs_error_deg.median:1-->pending<!--/n-->° / <!--n:level2:tdc_abs_error_deg.p90:1-->pending<!--/n-->° | <!--n:level3:tdc_abs_error_deg.median:1-->pending<!--/n-->° / <!--n:level3:tdc_abs_error_deg.p90:1-->pending<!--/n-->° |
+| Idle speed error / scatter, rpm | <!--n:level1:idle_abs_error_rpm.median:d-->pending<!--/n--> / <!--n:level1:idle_rpm_sd.median:d-->pending<!--/n--> | <!--n:level2:idle_abs_error_rpm.median:d-->pending<!--/n--> / <!--n:level2:idle_rpm_sd.median:d-->pending<!--/n--> | <!--n:level3:idle_abs_error_rpm.median:d-->pending<!--/n--> / <!--n:level3:idle_rpm_sd.median:d-->pending<!--/n--> |
+| Misfires / knocks per 1000 firings | <!--n:level1:misfires_per_1000_burns:1-->pending<!--/n--> / <!--n:level1:knock_per_1000_burns:1-->pending<!--/n--> | <!--n:level2:misfires_per_1000_burns:1-->pending<!--/n--> / <!--n:level2:knock_per_1000_burns:1-->pending<!--/n--> | <!--n:level3:misfires_per_1000_burns:1-->pending<!--/n--> / <!--n:level3:knock_per_1000_burns:1-->pending<!--/n--> |
+| Heavy knocks, total | <!--n:level1:knock_heavy:d-->pending<!--/n--> | <!--n:level2:knock_heavy:d-->pending<!--/n--> | <!--n:level3:knock_heavy:d-->pending<!--/n--> |
+| Kick-backs / test pulses that sparked | <!--n:level1:kickbacks:d-->pending<!--/n--> / <!--n:level1:probe_sparks:d-->pending<!--/n--> | <!--n:level2:kickbacks:d-->pending<!--/n--> / <!--n:level2:probe_sparks:d-->pending<!--/n--> | <!--n:level3:kickbacks:d-->pending<!--/n--> / <!--n:level3:probe_sparks:d-->pending<!--/n--> |
+| Missed deadlines / fans cut short by the budget | <!--n:level1:missed_deadlines:d-->pending<!--/n--> / <!--n:level1:truncated_share:pct-->pending<!--/n--> | <!--n:level2:missed_deadlines:d-->pending<!--/n--> / <!--n:level2:truncated_share:pct-->pending<!--/n--> | <!--n:level3:missed_deadlines:d-->pending<!--/n--> / <!--n:level3:truncated_share:pct-->pending<!--/n--> |
+
+A conventional ECU starts in under a second, because a person typed in what COLDREAD spends seven seconds finding out. That is the trade.
+
+Not flattering, and in the files: heavy knocks happened. Coils were over-charged for <!--n:level2:coil_over_ticks:d-->pending<!--/n--> ticks of 50 microseconds across Level 2, because it does not find a coil's saturation current. Most refusals have one reason, a coarse trigger wheel on a close-firing engine.
+
 ## How it wakes up
+
+![Half way through: the crank and pistons are known, the coils and injectors are still fog](docs/img/fog.jpg)
 
 Never skipping a step, and able to refuse at each one, in plain words:
 
@@ -161,6 +192,10 @@ A separate crate that depends on nothing but the pin definitions. On the board i
 
 The hidden engines are a different simulator with different equations: crank-angle resolved gas exchange, a two-zone burn for the end gas, Woschni heat loss, knock by autoignition integral, wall-film fuel, cycle-to-cycle variation, a flexible crank, a real starter on a real battery, real loads on the pins. The ECU's model is event-based and closed-form. The ECU crate cannot see the engine crate. Development engines and sealed engines come from different generators.
 
+## The desk rig
+
+`cargo run --offline --release -p coldread-desk --bin desk` runs COLDREAD's firmware and DOUBLE's as two processes joined by a socket that carries pin frames and nothing else, with wire delay and noise. Then it runs the same engine in one process and compares a hash of every frame. They match to the last bit: the wires are all the two halves share.
+
 ## Limits
 
 - Simulated engines only, until hardware exists.
@@ -177,11 +212,13 @@ The hidden engines are a different simulator with different equations: crank-ang
 | `crates/ecu` | COLDREAD. `no_std`, no heap, told four numbers. |
 | `crates/safety` | The safety core. |
 | `crates/hidden-engine` | The opponent. |
-| `crates/engines-dev` | Development engines. |
+| `crates/engines-dev`, `crates/engines-sealed` | Two generators that share no code. |
 | `crates/rig` | Simulated wires with delay and noise, the judge, the walls. |
 | `crates/bench` | Every number on this page. |
+| `crates/link` | CAN that can only ask. Signed updates. |
+| `firmware/desk` | Both firmwares as separate processes. |
 | `crates/app`, `app/` | The demo. |
-| `docs/` | [Decisions](docs/decisions.md), [identifiability](docs/identifiability.md), [budget](docs/budget.md), [prior art](docs/prior-art.md), [progress](docs/PROGRESS.md). |
+| `docs/` | [Decisions](docs/decisions.md), [identifiability](docs/identifiability.md), [budget](docs/budget.md), [security and black box](docs/security.md), [failures](docs/failures.md), [prior art](docs/prior-art.md), [progress](docs/PROGRESS.md). |
 
 ## Credits
 

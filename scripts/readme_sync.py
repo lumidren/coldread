@@ -12,7 +12,7 @@ FILE is a file in docs/results without ".json". PATH is a dotted path into it.
 FORMAT is one of:
     d      whole number            1      one decimal         2      two decimals
     pct    share as a percentage   pct1   percentage, one decimal
-    s      text as it is
+    3      three decimals      s      text as it is
 
 So no number is typed by hand: change the bench, run it, run this.
 """
@@ -32,7 +32,7 @@ _cache = {}
 
 def load(name):
     if name not in _cache:
-        path = os.path.join(RESULTS, name + '.json')
+        path = os.path.join(RESULTS, 'sealed' if name == 'sealed' else '', name + '.json')
         with open(path, encoding='utf-8') as fh:
             _cache[name] = json.load(fh)
     return _cache[name]
@@ -60,6 +60,8 @@ def fmt(value, how):
         return '{:.1f}'.format(x)
     if how == '2':
         return '{:.2f}'.format(x)
+    if how == '3':
+        return '{:.3f}'.format(x)
     if how == 'pct':
         return '{:.0f} %'.format(100.0 * x)
     if how == 'pct1':

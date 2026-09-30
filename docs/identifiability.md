@@ -86,7 +86,12 @@ The second wrong first answer was here. "Safe test firing" sounds safe: fuel one
 
 So the order was changed. Before any fuel, every coil is fired in air at every dead centre and the time its spark lasts is measured from the low side. Denser gas raises the breakdown voltage and the burn voltage, so the spark that dies soonest is the one fired into compression. With no fuel present, no slot is dangerous. Only when every coil has its stroke does one injector get fuel.
 
-The physics is prior art (US 5,410,253, SAE 1999-01-1115; see [prior-art.md](prior-art.md)). Counts of which method could settle the question, per engine class, are in the Level 2 results.
+The physics is prior art (US 5,410,253, SAE 1999-01-1115; see [prior-art.md](prior-art.md)). Which method could settle the question, counted on the Level 2 development engines that got that far:
+
+| | Engines | Crank rhythm | Cam gives a frame | Manifold pulses differ | Spark-gap sensing | Test firing agreed |
+|---|---|---|---|---|---|---|
+| Pattern repeats every 360 degrees | <!--n:level2:m360.symmetric.engines:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.crank_rhythm:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.cam:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.map_pulses:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.spark_gap:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.test_fire:d-->pending<!--/n--> |
+| Pattern does not | <!--n:level2:m360.asymmetric.engines:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.crank_rhythm:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.cam:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.map_pulses:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.spark_gap:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.test_fire:d-->pending<!--/n--> |
 
 ## Manifold pressure in kPa is not identifiable, and that is fine
 

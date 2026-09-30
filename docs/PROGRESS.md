@@ -19,49 +19,39 @@ Repo: `C:\Users\mgoma\Desktop\Security Assignments\coldread`, private on GitHub 
 | What | Command |
 |---|---|
 | Everything | `bash scripts/check.sh` (`--fast` for tests, walls and number sync only) |
-| The demo | `cargo run --offline --release -p coldread-app` then `http://127.0.0.1:4747` |
-| Level 1 results | `cargo run --offline --release -p coldread-bench -- level1` |
-| Level 2 results | `cargo run --offline --release -p coldread-bench -- level2` |
-| TDC identifiability | `cargo run --offline --release -p coldread-bench -- identify` |
-| Budget table | `cargo run --offline --release -p coldread-bench -- budget` |
+| The demo | `cargo run --offline --release -p coldread-app`, then `http://127.0.0.1:4747` |
+| README captures | `node scripts/capture.mjs` (needs the app built) |
+| Any result | `cargo run --offline --release -p coldread-bench -- <name>` with `budget`, `identify`, `level1`, `level2`, `level3`, `loss`, `doctor`, `compare`, `ablate` |
+| Look inside one run | `CR_TRACE=from,to,step coldread-bench one --n <engine>`; `CR_SEEDS=0,3,7` picks engines; `CR_FAULT=clogged` one doctor fault; `CR_VARIANTS=all,futures` ablations |
+| Desk rig, two processes | `cargo run --offline --release -p coldread-desk --bin desk -- <engine> <seconds>` |
+| The sealed run | `coldread-bench sealed`. ONCE. Refuses if `docs/results/sealed/sealed.json` exists; resumes if interrupted. |
+| Failure gallery | `py -3.12 scripts/failures.py` |
 | Fill numbers into pages | `py -3.12 scripts/readme_sync.py` |
-| Narrate one engine | `cargo run --offline --release -p coldread-rig --example start -- inline4 500 60 45` (layout, cc, seconds, pedal-from). `dev <seed> <seconds> 1e9 4e-4 <level> <start_c>` runs a development engine. |
-| TDC fit on plain engines | `cargo run --offline --release -p coldread-rig --example rhythm` |
+
+Traps: `cargo build --example x` builds only that example, not the bench. Commands that change files and then measure must be chained with `set -e`. Do not rebuild `coldread-app` while it runs.
 
 ## Status
 
 | Part | State |
 |---|---|
-| Scaffold, decisions, sealed seed hash | done |
-| Prior art (`docs/prior-art.md`), processor facts | done (research agent, sources opened 2026-12-25) |
-| Identifiability study (`docs/identifiability.md`) | done for Level 1; 360-degree method counts wait for Level 2 results |
-| Hidden engine (`crates/hidden-engine`) | done for Levels 1 to 2; turbo is modelled but untested; no series-wound starter yet |
-| ECU wake-up, model, futures engine (`crates/ecu`) | done for Level 1 |
-| Safety core (`crates/safety`) | done, 9 rules, in the loop |
-| Walls tests (`crates/rig/tests/walls.rs`) | done |
-| Demo server (`crates/app`), API notes (`app/API.md`) | done |
-| Demo front end (`app/`) | being built by a parallel agent; hero capture script `scripts/capture.mjs` comes with it |
-| Level 1 | **done**: results in `docs/results/level1.json`, README filled |
-| Level 2 | in progress, see below |
-| Level 3 | not started |
-| Boards | not started |
-| Sealed run | not started, seed unopened |
+| ECU, safety core, link (CAN, updates), hidden engine, both generators | done. ECU frozen at tag `ecu-frozen`; do not change it after the sealed run |
+| Demo | done |
+| Level 1, Level 2 | done and published |
+| Level 3: turbo, desk rig, comparison, ablation | code done, final development results being produced from the frozen build |
+| Sealed run | NOT RUN YET. Run it only after the development results have been read and committed |
+| Boards | a parallel agent is working in `hardware/`; see `hardware/PROGRESS.md` |
 
-## Level 2: what the trial run showed (40 mixed engines, shuffled wires)
+## Known weaknesses (found on development engines, left as they are)
 
-31 correct, 0 wrong, 5 refused (all `WheelTooCoarse`, which is honest), 4 unfinished. Known causes still open:
-
-1. Some engines catch and then stall, needing two or three turns of the key (the rig turns it again, up to three times). Starting fuel is still a guess scaled from the first-fire pulse.
-2. Twins: the futures engine often never takes over within the run (`key_to_futures` missing). Cause not yet found; suspect the `steady` gate at their high, lumpy idle.
-3. Warm five, six and eight cylinder engines misfire at idle (30 to 60 per run) until the idle speed is raised by the stumble rule.
-4. Stall on return to idle after a full-throttle pull on some fives and eights.
-
-Not yet built for Level 2: sensor-loss handling (flags exist in the plant and the API, the ECU only handles a lost throttle track and a lost pedal track), doctor mode, cold start below 20 C, transient fuel (wall film is a prior), black-box export, CAN and signed updates.
+- The futures engine adds a steadier mixture but no torque over plain loops at full throttle.
+- Coarse wheels on close-firing engines are refused (fewer than 8 teeth between compressions).
+- Coil saturation is not found. Fuel type other than plain petrol is not detected.
+- The doctor needs a warm engine and about a minute of idling, and can blame the wrong cylinder.
+- The black box does not survive power-off. Real chip timing is unknown.
 
 ## Next steps, in order
 
-1. Commit the front end when the agent reports; run `node scripts/capture.mjs`; put the hero in the README.
-2. Level 2 hardening (list above), then sensor loss, then doctor mode. Bench commands `sensor-loss`, `doctor`, `ablation`.
-3. Level 3: two-process rig (`firmware/`), turbo, table ECU and perfect-tune baselines, sealed generator crate, the one sealed run.
-4. Boards: copy tools from `..\holdfast\hardware\tools` or `..\knockwise\hardware\tools` (tools only), design COLDREAD and DOUBLE, route, check, render.
-5. Final README with all results, checked on github.com in light, dark and phone width.
+1. Read the development results, `readme_sync.py`, commit.
+2. The sealed run. `failures.py`, `readme_sync.py`, commit, push. Change nothing in the ECU.
+3. Boards: review the agent's work, add the hardware section and renders to the README.
+4. `bash scripts/check.sh` from a fresh clone. Read the README on github.com in light, dark and phone width.

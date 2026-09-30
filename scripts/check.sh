@@ -40,16 +40,21 @@ fi
 echo "none"
 
 step "unit tests and the walls"
+LOG="$(mktemp)"
+run_tests() {
+  if ! bash scripts/heavy.sh cargo test --offline -j 2 "$@" >"$LOG" 2>&1; then
+    grep -E "FAILED|panicked|^error" -A 4 "$LOG" | head -40
+    echo "tests failed"; exit 1
+  fi
+  grep -E "^test result: ok\. [1-9]" "$LOG"
+}
 if [ $FAST = 1 ]; then
-  bash scripts/heavy.sh cargo test --offline -j 2 -p coldread-wire -p coldread-safety -p coldread-ecu 2>&1 | grep -E "^test result|FAILED|panicked|error" || true
-  bash scripts/heavy.sh cargo test --offline -j 2 -p coldread-rig --test walls 2>&1 | grep -E "^test result|FAILED|panicked|error" || true
-  bash scripts/heavy.sh cargo test --offline -j 2 -p coldread-wire -p coldread-safety -p coldread-ecu -q >/dev/null 2>&1
-  bash scripts/heavy.sh cargo test --offline -j 2 -p coldread-rig --test walls -q >/dev/null 2>&1
+  run_tests -p coldread-wire -p coldread-safety -p coldread-ecu -p coldread-link
+  run_tests -p coldread-rig --test walls
 else
-  bash scripts/heavy.sh cargo test --offline -j 2 --workspace 2>&1 | grep -E "^test result|FAILED|panicked|^error" || true
-  bash scripts/heavy.sh cargo test --offline -j 2 --workspace -q >/dev/null 2>&1
+  run_tests --workspace
 fi
-echo "tests pass"
+rm -f "$LOG"
 
 step "every number on a page matches its result file"
 $PY scripts/readme_sync.py --check
@@ -60,7 +65,7 @@ if [ $FAST = 1 ]; then
 fi
 
 step "release build of the bench and the app"
-bash scripts/heavy.sh cargo build --offline -j 2 --release -p coldread-bench -p coldread-app 2>&1 | tail -1
+bash scripts/heavy.sh cargo build --offline -j 2 --release -p coldread-bench -p coldread-app -p coldread-desk 2>&1 | tail -1
 
 step "smoke run: four Level 1 engines wake, start and are judged"
 TMP="$(mktemp -d)"
@@ -73,6 +78,9 @@ print('correct %d of %d, wrong %d, missed deadlines %d' % (d['identified_correct
 sys.exit(0 if ok else 'smoke run failed')
 EOF
 rm -rf "$TMP"
+
+step "two processes, joined only by wires, match one process to the last bit"
+./target/release/desk 6 20 | tail -2
 
 step "the app answers"
 PORT=4759

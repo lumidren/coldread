@@ -12,15 +12,15 @@ Keyed (fixed, cannot be plugged wrong): battery and ground, the crank sensor, th
 
 Shuffled freely inside a group:
 
-- OUT: 16 identical protected low-side outputs. Any injector, coil, relay or solenoid on any of them.
+- OUT: 18 identical protected low-side outputs. Any injector, coil, relay or solenoid on any of them.
 - AN: 12 analogue inputs, each with a pull-up the ECU can switch. MAP, throttle tracks, pedal tracks, coolant, intake air, oil pressure, or nothing.
 - DIN: 4 digital inputs. Cam sensor, switches, or nothing.
 
 Reason: the brief names power, ground and crank as keyed and says outputs, switches and analogue sensors may be shuffled. The wideband and knock plugs are physically different connectors on any real loom, so keying them costs nothing and removes a hazard.
 
-## D3. All 16 outputs are the same circuit
+## D3. All 18 outputs are the same circuit
 
-The brief wants injectors told from coils by their current rise. That only makes sense if a coil can land on any output, so every output is the same clamp-protected driver with current sense and a flyback-time comparator. Eight are labelled INJ and eight IGN on the board for people who do want to wire it the usual way.
+The brief wants injectors told from coils by their current rise. That only makes sense if a coil can land on any output, so every output is the same clamp-protected driver with current sense and a flyback-time comparator. Eight are labelled INJ, eight IGN and two AUX on the board for people who do want to wire it the usual way.
 
 ## D4. Electronic throttle only
 
@@ -70,3 +70,27 @@ The first version used an invented torque curve with a lagged battery voltage. I
 ## D14. Top dead centre is found by a physical fit, with the uncertainty set from data
 
 The bottom of the cranking speed dip is 7 to 21 degrees before top dead centre (measured, `docs/identifiability.md`), because the starter pushes hardest when the crank is slowest. The fit in `crates/ecu/src/rhythm.rs` removes the starter using battery sag and fits one adiabatic compression bump per cylinder. Its own statistical error (about 1 degree) understates the real one, so a floor of 2.0 degrees, plus up to 2.5 more when compressions overlap, is added. Those constants come from development engines only.
+
+## D15. A lost throttle sensor means letting go of the throttle
+
+With no position feedback the ECU could guess where the plate is. It lets go instead: the spring holds a rest position that was measured during wake-up, so the position stays known, and speed is held with spark and fuel. The driver loses most of the power and keeps the engine. The same happens when two live tracks disagree by more than a tenth of the travel, because nothing says which one lies.
+
+## D16. The doctor compares an engine only with itself
+
+There is no picture of a healthy engine in the ECU. It writes down what this one does when warm and idling, asks each cylinder two questions (a little more fuel, a little less) and keeps the answers. Later answers are compared with those. The price: it cannot see a fault that was there from the start, and says nothing about an engine it met worn.
+
+## D17. A misfire needs fuel that was injected for that cycle
+
+The simulator first counted fuel film drifting in during a deliberate fuel cut as misfires. That made the ECU look worse than it is, and it was changed because it was wrong, not because of the number. Kick-backs are counted apart from a stalling engine rocking back, for the same reason.
+
+## D18. The wall-film correction is off during a start
+
+The ablation showed that it made starts worse. It now works only once the model has the controls.
+
+## D19. What the rivals in the dyno comparison may do
+
+The perfect tune tries spark timings on the hidden engine itself and keeps the best that does not knock, at the same speed, throttle and mixture target. The table ECU gets spark and air measured at the four cells around the point, three degrees taken off the spark, and closed-loop mixture at part throttle. Both know every sensor, wire and dimension exactly. Neither had to start the engine.
+
+## D20. The sealed run is one command, once
+
+`coldread-bench sealed` checks nothing about the ECU. The ECU was frozen first (tag `ecu-frozen`). `rehearse` runs the same code on a made-up seed and prints only that it worked, so nothing could be tuned on it.
