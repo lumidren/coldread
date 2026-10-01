@@ -24,14 +24,14 @@ How this page was made, honestly: the analysis below was written before the algo
 | Thermistor calibration | No | There is no reference temperature | | The common 2.2 kOhm family is assumed. Error of several degrees. Nothing safety-critical hangs on it: the safety core's overheat rule works on raw voltage. |
 | Injector flow, fuel, rev ceiling | Told | | | These are the four things COLDREAD may be told. |
 | Injector dead time | Not separately | It adds to the air model's offset; only their sum reaches the mixture | | A typical value is assumed and the air model absorbs the rest. |
-| Coil dwell | Yes | Time for the primary current to reach 6 A, every firing | | The coil's saturation current is **not** found. A coil that saturates below 6 A is over-driven: <!--n:level1:coil_over_ticks:d-->488<!--/n--> ticks counted across Level 1. |
-| Air per cylinder, as a function of sensor volts and speed | Yes | Mixture sensor times fuel injected, at steady points | Model's wide-open air over a cylinder of outside air: median <!--n:level1:air_wot_ratio.median:2-->0.86<!--/n--> | Only visited conditions are known. Elsewhere the model says how unsure it is. |
+| Coil dwell | Yes | Time for the primary current to reach 6 A, every firing | | The coil's saturation current is **not** found. A coil that saturates below 6 A is over-driven: <!--n:level1:coil_over_ticks:d-->591<!--/n--> ticks counted across Level 1. |
+| Air per cylinder, as a function of sensor volts and speed | Yes | Mixture sensor times fuel injected, at steady points | Model's wide-open air over a cylinder of outside air: median <!--n:level1:air_wot_ratio.median:2-->0.87<!--/n--> | Only visited conditions are known. Elsewhere the model says how unsure it is. |
 | Displacement | No | Only displacement times breathing efficiency divided by sensor scale appears anywhere | | Not needed. |
 | Compression ratio | No, in practice | Width of the compression dip | Median error <!--n:identify:all.cr_abs_error_median:1-->8.7<!--/n-->, 90 % under <!--n:identify:all.cr_abs_error_p90:1-->10.5<!--/n--> | Not used for control. Shown as "about". |
 | Inertia, and torque in N m | No | The crank shows only torque divided by inertia | | Everything is kept as work per unit inertia. See "Torque" below. |
 | Friction, and what a cylinder's fuel is worth | Yes, in those units | Cut one injector and compare that firing with and without fuel | | Valid only with nothing but the engine on the crank. |
-| Best-torque spark timing | Weakly | Dither the spark, regress work on advance | <!--n:level1:mbt_windows_used:d-->274<!--/n--> windows usable, <!--n:level1:mbt_windows_dropped:d-->332<!--/n--> dropped as noise, Level 1 | Held within 12 degrees of a reference. See "Best torque" below. |
-| Knock limit | Only by approaching it | Knock sensor, firing by firing | <!--n:level1:knock_per_1000_burns:2-->1.15<!--/n--> knocks per 1000 firings, Level 1 | The belief starts by assuming the engine knocks easily and relaxes with every quiet firing. |
+| Best-torque spark timing | Weakly | Dither the spark, regress work on advance | <!--n:level1:mbt_windows_used:d-->265<!--/n--> windows usable, <!--n:level1:mbt_windows_dropped:d-->339<!--/n--> dropped as noise, Level 1 | Held within 12 degrees of a reference. See "Best torque" below. |
+| Knock limit | Only by approaching it | Knock sensor, firing by firing | <!--n:level1:knock_per_1000_burns:2-->1.50<!--/n--> knocks per 1000 firings, Level 1 | The belief starts by assuming the engine knocks easily and relaxes with every quiet firing. |
 | Wall-film fuel behaviour | Not yet | | | Priors are used. A known weakness in transients. |
 
 ## Top dead centre: the first answer was wrong
@@ -90,8 +90,8 @@ The physics is prior art (US 5,410,253, SAE 1999-01-1115; see [prior-art.md](pri
 
 | | Engines | Crank rhythm | Cam gives a frame | Manifold pulses differ | Spark-gap sensing | Test firing agreed |
 |---|---|---|---|---|---|---|
-| Pattern repeats every 360 degrees | <!--n:level2:m360.symmetric.engines:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.crank_rhythm:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.cam:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.map_pulses:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.spark_gap:d-->pending<!--/n--> | <!--n:level2:m360.symmetric.test_fire:d-->pending<!--/n--> |
-| Pattern does not | <!--n:level2:m360.asymmetric.engines:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.crank_rhythm:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.cam:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.map_pulses:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.spark_gap:d-->pending<!--/n--> | <!--n:level2:m360.asymmetric.test_fire:d-->pending<!--/n--> |
+| Pattern repeats every 360 degrees | <!--n:level2:m360.symmetric.engines:d-->36<!--/n--> | <!--n:level2:m360.symmetric.crank_rhythm:d-->0<!--/n--> | <!--n:level2:m360.symmetric.cam:d-->22<!--/n--> | <!--n:level2:m360.symmetric.map_pulses:d-->0<!--/n--> | <!--n:level2:m360.symmetric.spark_gap:d-->36<!--/n--> | <!--n:level2:m360.symmetric.test_fire:d-->36<!--/n--> |
+| Pattern does not | <!--n:level2:m360.asymmetric.engines:d-->74<!--/n--> | <!--n:level2:m360.asymmetric.crank_rhythm:d-->74<!--/n--> | <!--n:level2:m360.asymmetric.cam:d-->52<!--/n--> | <!--n:level2:m360.asymmetric.map_pulses:d-->21<!--/n--> | <!--n:level2:m360.asymmetric.spark_gap:d-->74<!--/n--> | <!--n:level2:m360.asymmetric.test_fire:d-->73<!--/n--> |
 
 ## Manifold pressure in kPa is not identifiable, and that is fine
 
