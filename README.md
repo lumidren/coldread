@@ -59,6 +59,11 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 | Top dead centre inside its own three-sigma claim | <!--n:sealed:tdc_inside_own_claim.count:d-->pending<!--/n--> of <!--n:sealed:tdc_inside_own_claim.of:d-->pending<!--/n--> | <!--n:sealed:sound.tdc_inside_own_claim.count:d-->pending<!--/n--> of <!--n:sealed:sound.tdc_inside_own_claim.of:d-->pending<!--/n--> |
 | Missed deadlines, in how many spark decisions | <!--n:sealed:missed_deadlines:d-->pending<!--/n--> in <!--n:sealed:decisions:d-->pending<!--/n--> | <!--n:sealed:sound.missed_deadlines:d-->pending<!--/n--> in <!--n:sealed:sound.decisions:d-->pending<!--/n--> |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/sealed-dark.svg">
+  <img alt="Outcome of the sealed engines by number of cylinders" src="docs/img/sealed-light.svg">
+</picture>
+
 One in twelve sealed engines carried a fault that ought to stop it:
 
 | Fault on the loom | Engines | Refused | Correct anyway | Wrong | Not finished |
