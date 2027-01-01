@@ -2,16 +2,16 @@
 
 Exact state, so another session can resume. Updated at every milestone.
 
-Repo: `C:\Users\mgoma\Desktop\Security Assignments\coldread`, private on GitHub as `lumidren/coldread` (branch `main`). The brief called the project STRANGER; the owner asked for a rename mid-run (see `docs/decisions.md` D1).
+Repo: `lumidren/coldread` on GitHub, branch `main`. Older notes may say STRANGER, the first name of the project (`docs/decisions.md` D1).
 
 ## Rules that bind every session
 
-- Commit only as lumidren, small real commits, no co-author trailer. Push with `GIT_TERMINAL_PROMPT=0 git push`.
-- No installs. `cargo --offline -j 2`, Node, git, `py -3.12`. No gh, KiCad, ARM toolchain, WASM, Docker.
+- Small commits, one change each, straight to `main`. `scripts/check.sh --fast` before every push.
+- Everything needed to run or check the repo is Rust, Node 24, Python 3.12 (`py -3.12` on Windows, `python3` elsewhere) and git. Run `cargo fetch` once; after that the checks are offline.
 - One heavy job at a time: run cargo builds, benches, routing and rendering through `bash scripts/heavy.sh <cmd>`.
 - Under 2 GB RAM. Long jobs must be resumable (the bench is: it skips engines already in its `.jsonl.part` file).
 - Every number on a page is a token `<!--n:FILE:PATH:FORMAT-->`, filled from `docs/results/FILE.json` by `py -3.12 scripts/readme_sync.py`. Never type a number by hand.
-- Never run the sealed engines during development. One run, at the end. See D7. The seed is in `.sealed/seed.txt` (git-ignored); only its hash is in the repo.
+- The sealed run is over. Never run it again, never delete `docs/results/sealed/OPENED`, never change `crates/ecu`, `crates/safety` or the two generators. A bug found there is written down as a known weakness.
 - Do not rebuild `coldread-app` while an instance of it is running: Windows locks the exe.
 
 ## Commands
@@ -24,8 +24,8 @@ Repo: `C:\Users\mgoma\Desktop\Security Assignments\coldread`, private on GitHub 
 | Any result | `cargo run --offline --release -p coldread-bench -- <name>` with `budget`, `identify`, `level1`, `level2`, `level3`, `loss`, `doctor`, `compare`, `ablate` |
 | Look inside one run | `CR_TRACE=from,to,step coldread-bench one --n <engine>`; `CR_SEEDS=0,3,7` picks engines; `CR_FAULT=clogged` one doctor fault; `CR_VARIANTS=all,futures` ablations |
 | Desk rig, two processes | `cargo run --offline --release -p coldread-desk --bin desk -- <engine> <seconds>` |
-| The sealed run | `coldread-bench sealed`. ONCE. Refuses if `docs/results/sealed/sealed.json` exists; resumes if interrupted. |
-| Failure gallery | `py -3.12 scripts/failures.py` |
+| Sealed results to pages | `py -3.12 scripts/figure.py`, `scripts/failures.py`, `scripts/readme_sync.py` |
+| Was the opened seed the promised one | `py -3.12 scripts/seed_check.py` |
 | Fill numbers into pages | `py -3.12 scripts/readme_sync.py` |
 
 Traps: `cargo build --example x` builds only that example, not the bench. Commands that change files and then measure must be chained with `set -e`. Do not rebuild `coldread-app` while it runs.
@@ -38,8 +38,8 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 | Demo | done |
 | Level 1, Level 2 | done and published |
 | Level 3: turbo, desk rig, comparison, ablation | done, final development results published |
-| Sealed run | DONE, once. 1,200 engines: 859 correct, 0 wrong, 274 refused, 67 never finished. Never run it again, never tune on it |
-| Boards | paused. Only copied tools and unreviewed part notes, not committed. No board is designed |
+| Sealed run | DONE, once. 1,200 engines: 859 correct, 0 wrong, 274 refused, 67 never finished. Published in the README and `docs/failures.md` |
+| Boards | not started in this repo. Two are planned: DOUBLE (a bench rig that plays the engine) and COLDREAD (the engine computer) |
 
 ## Known weaknesses (found on development engines, left as they are)
 
@@ -48,8 +48,10 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 - Coil saturation is not found. Fuel type other than plain petrol is not detected.
 - The doctor needs a warm engine and about a minute of idling, and can blame the wrong cylinder.
 - The black box does not survive power-off. Real chip timing is unknown.
+- Sealed run: 62 healthy engines never finished and the cause is not known. The safety core had cut an output in all of them.
+- Sealed run: the top dead centre error bar is a little too tight, and coils were over-charged.
 
 ## Next steps, in order
 
-1. Boards: review the part notes, design DOUBLE, then the main board, add the hardware section and renders to the README.
+1. Boards: design, route, check and render DOUBLE, then COLDREAD. Then the hardware section of the README.
 2. `bash scripts/check.sh` from a fresh clone. Read the README on github.com in light, dark and phone width.

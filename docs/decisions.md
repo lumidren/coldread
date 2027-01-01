@@ -94,3 +94,11 @@ The perfect tune tries spark timings on the hidden engine itself and keeps the b
 ## D20. The sealed run is one command, once
 
 `coldread-bench sealed` checks nothing about the ECU. The ECU was frozen first (tag `ecu-frozen`). `rehearse` runs the same code on a made-up seed and prints only that it worked, so nothing could be tuned on it.
+
+## D21. What the sealed run does and does not prove
+
+The seed published in `docs/results/sealed/OPENED` hashes to the value in the first commit. `scripts/seed_check.py` shows it and `scripts/check.sh` runs it every time. One correction to D7: `coldread-bench sealed` itself never compared the hash, although its comment says it does. The comparison is done by the script, after the fact, and it holds. The bench code is left as it was on the day of the run, so that `git diff ecu-frozen HEAD -- crates` stays empty.
+
+## D22. Failures get the same weight as the zero
+
+The first version of the results table had only the zero in bold, and the figure drew "never finished" in green. Both now read as what they are. Counts that `sealed.json` does not hold (refusals by reason on healthy engines, which engines carried the wrongly read wires) come from the raw lines through `scripts/failures.py` into `docs/results/sealed_notes.json`.
