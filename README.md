@@ -44,7 +44,7 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 
 ## The sealed test
 
-<!--n:sealed:engines:d-->1,200<!--/n--> simulated engines COLDREAD had never seen, from a generator with habits the development engines do not have: series-wound starters, wheels off centre, cylinders already worn, ethanol in the petrol, sticky throttles, broken looms. The ECU was frozen, the set was opened once, and nothing was changed afterwards.
+COLDREAD met <!--n:sealed:engines:d-->1,200<!--/n--> simulated engines it had never seen, from a generator with habits the development engines do not have: series-wound starters, wheels off centre, cylinders already worn, ethanol in the petrol, sticky throttles, broken looms. The ECU was frozen, the set was opened once, and nothing was changed afterwards.
 
 **It was never wrong with confidence. It also gave up on <!--n:sealed_notes:stopped_sound:d-->234<!--/n--> of <!--n:sealed:sound.engines:d-->1,093<!--/n--> healthy engines (<!--n:sealed_notes:stopped_sound_share:pct-->21 %<!--/n-->).** Both halves of that matter.
 
