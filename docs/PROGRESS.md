@@ -54,8 +54,8 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 
 ## Next steps, in order
 
-1. Hardware: read the makers' documents for the few parts still marked library (`hardware/PARTS.md`), choose makers for the generic ones, and calculate the heat. Nothing may be ordered before that.
-2. Firmware: an ARM build of `crates/ecu` for the Teensy and `crates/safety` for the Pico. Needs a toolchain that is not on the development machine. Pin tables: `hardware/PINOUT.md`.
+1. Hardware: read the makers' documents for the few parts still marked library (`hardware/PARTS.md`), and choose makers for the generic ones. Nothing may be ordered before that.
+2. Firmware: an ARM build of `crates/ecu` for the Teensy and `crates/safety` for the Pico. Needs a toolchain that is not on the development machine. Pin tables: `hardware/PINOUT.md`. It must stop a coil whose flyback stays at the clamp voltage or whose current passes 7 A (`hardware/HEAT.md`).
 3. Build DOUBLE, then COLDREAD, and run the desk rig on real wires.
 
 Pending, and not claimed anywhere: a real board, a real engine, real chip timing.

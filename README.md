@@ -279,7 +279,7 @@ The checks are tested too: a script sabotages each board, one way at a time, and
 ## Limits
 
 - Simulated engines only. Nothing has run a real one.
-- The boards exist as files. None has been built, and a few parts are not confirmed by their makers' documents.
+- The boards exist as files. None has been built, and a few parts are not confirmed by their makers' documents. By calculation, COLDREAD needs a fan when a V8 is held at full power, and a coil without its plug would burn its switch ([hardware/HEAT.md](hardware/HEAT.md)).
 - There is no firmware for the real chips yet. The ARM build and real chip timing are pending.
 - A bench research design. Not for road use. Not emissions certified.
 - Physical outputs are disabled by default and need a bench-enable link.

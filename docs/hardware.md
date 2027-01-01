@@ -111,11 +111,23 @@ python3 hardware/tools/check_all.py --deep     # and breaks COLDREAD too
 python3 hardware/tools/kicad_check.py          # needs KiCad 9
 ```
 
+## How warm it gets
+
+![Calculated temperature](img/heat.svg)
+
+Calculated from simulated currents and the makers' ratings. No board was measured.
+
+- The hottest four-cylinder engine, full power, still air: the hottest switch reaches <!--n:heat:coldread.runs.four_still.hottest_switch.chip_c:d-->123<!--/n--> C and the board <!--n:heat:coldread.runs.four_still.board_max_c:d-->90<!--/n--> C. That fits.
+- The hottest V8, full power, still air: <!--n:heat:coldread.runs.engine_still.hottest_switch.chip_c:d-->157<!--/n--> C and <!--n:heat:coldread.runs.engine_still.board_max_c:d-->124<!--/n--> C. **Too hot.** With a fan: <!--n:heat:coldread.runs.engine_fan.hottest_switch.chip_c:d-->129<!--/n--> C and <!--n:heat:coldread.runs.engine_fan.board_max_c:d-->96<!--/n--> C, which fits.
+- Coils side by side are the worst wiring. Put injectors between them.
+- **Never run a coil without its plug.** All its energy would end in the switch, and the sum gives <!--n:heat:coldread.runs.plug_off_plate.hottest_switch.chip_c:d-->277<!--/n--> C where <!--n:heat:coldread.runs.plug_off_plate.hottest_switch.most_c:d-->175<!--/n--> C is allowed. The firmware must catch this, and it does not exist yet.
+
+Order the boards with 35 micrometres of copper outside, at least 17.5 inside, and 0.2 mm between the top layer and the first plane. The sum assumes that. All of it, with its checks and assumptions: [hardware/HEAT.md](../hardware/HEAT.md).
+
 ## Before anyone orders one
 
 - [hardware/PARTS.md](../hardware/PARTS.md): <!--n:hardware:parts_status.UNCONFIRMED:d-->0<!--/n--> parts are marked UNCONFIRMED and <!--n:hardware:parts_status.library:d-->8<!--/n--> more rest on KiCad's library alone: the CAN chip, one 3.3 V regulator, the terminals and a button. Read the makers' documents.
 - Firmware for either processor does not exist yet. The ARM build is pending.
-- Heat is not calculated. Nor is the current a plane carries near the output blocks.
 - Press B in KiCad to fill the zones. The files are written without them.
 
 The pictures are path-traced from the routed layout files. They are not photographs. Pinouts for the firmware: [hardware/PINOUT.md](../hardware/PINOUT.md). Choices and reasons: [hardware/decisions.md](../hardware/decisions.md).
