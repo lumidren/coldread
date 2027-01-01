@@ -51,8 +51,8 @@ def design():
     s.connector(jp, 'Power, 12 V', ['12V', 'GND'])
     f = s.part('FUSE', {1: 'VIN', 2: 'VFUSE'})
     d1 = s.part('B340A', {1: 'VBAT', 2: 'VFUSE'})
-    tv = s.part('SMBJ28A', {1: 'VFUSE', 2: 'GND'})
-    cb = s.part('CP100', {1: 'VBAT', 2: 'GND'}, value='100u 50V')
+    tv = s.part('SMBJ18A', {1: 'VFUSE', 2: 'GND'})
+    cb = s.part('CP220', {1: 'VBAT', 2: 'GND'}, value='220u 50V')
     u5 = s.part('L78M05', {1: 'VBAT', 2: 'GND', 3: '+5V'})
     c1 = s.C('1uF', 'VBAT', 'GND', (u5.ref, '1'))
     c2 = s.C('10uF', '+5V', 'GND', (u5.ref, '3'))
@@ -185,7 +185,7 @@ def design():
                 s.R('100k', 'VBAT', 'VBAT_MON').ref, s.R('15k', 'VBAT_MON', 'GND').ref, s.C('100nF', 'VBAT_MON', 'GND').ref]
 
     s.section('9  CAN', 'To ask the engine computer questions. The bus can carry no order (docs/security.md).')
-    can = s.ic('TJA1051', {1: 'CAN_TX', 4: 'CAN_RX', 6: 'CANL', 7: 'CANH', 8: 'GND'}, {'VCC': '+5V', 'VIO': '+3V3'})
+    can = s.ic('TCAN1051', {1: 'CAN_TX', 4: 'CAN_RX', 6: 'CANL', 7: 'CANH', 8: 'GND'}, {'VCC': '+5V', 'VIO': '+3V3'})
     rt = s.R('120R', 'CANH', 'CAN_T')
     jt = s.part('HDR2', {1: 'CAN_T', 2: 'CANL'}, value='120R')
     jc = s.part('TB3', {1: 'CANH', 2: 'CANL', 3: 'GND'})

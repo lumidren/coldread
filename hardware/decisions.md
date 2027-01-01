@@ -75,7 +75,7 @@ They could be opened after the boards were first finished. Changed because of th
 
 Confirmed unchanged: the AND chips take 3.3 V on their inputs with no supply and do not feed on it. The gate lock depends on that.
 
-Not settled: the suppressor on the 12 V input starts to conduct above 28 V and its clamp voltage has not been read. The safety core's regulator stands 35 V. Use a bench supply, not a car's alternator.
+The suppressor on the 12 V input was not settled here. See H18.
 
 ## H17. A fan instead of a new layout
 
@@ -84,3 +84,17 @@ Not settled: the suppressor on the 12 V input starts to conduct above 28 V and i
 The board's own limit is set at 105 C, and every chip stays 25 degrees under its maker's limit. Both are this project's choice.
 
 The solver is checked against a formula and against figures from TI and ST. On ST's board it comes out about half too hot. It was left that way, because the error is on the safe side.
+
+## H18. The last parts, and 18 V suppressors
+
+The makers' documents for the rest were read. Changed because of them, all on the same pads:
+
+- Suppressors: 28 V types to 18 V types. The old ones let a spike of 45.4 V through. Behind them stand parts rated for 35, 41 and 45 V. The new ones hold it at 29.2 V. They start to conduct at 20 V, so **the boards take a 12 V supply only, never 24 V**.
+- 3.3 V regulator: AMS1117 to AZ1117C. Its maker says it works with ceramic capacitors, which is what stands beside it.
+- CAN chip: TJA1051T/3 to TCAN1051HGV, pin for pin the same. NXP's document could not be opened.
+- Big capacitors: 220 uF and 50 V, and 330 uF and 35 V. The values planned first come in a smaller can that does not fit the pads.
+- Coil, LEDs, headers, resistors and resistor arrays now have makers. So have the terminals.
+
+Left open: the push button, whose sheet could not be opened. One dealer lists it as no longer made. Nothing depends on it. The ceramic capacitors may come from any maker, in the size, voltage and material that the parts list gives.
+
+Two 510 k resistors share the flyback (H14). Each sees 202 V at the most the IGBT allows; Vishay rates this size for 200 V that stays. A flyback lasts well under a millisecond, so this is accepted.

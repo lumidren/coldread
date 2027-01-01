@@ -53,15 +53,15 @@ def design():
     s.connector(j1, 'Logic supply, 12 V', ['12V', 'GND'])
     f1 = s.part('FUSE', {1: 'VIN', 2: 'VFUSE'})
     d1 = s.part('B340A', {1: 'VBAT', 2: 'VFUSE'})
-    t1 = s.part('SMCJ28A', {1: 'VFUSE', 2: 'GND'})
-    cb = s.part('CP100', {1: 'VBAT', 2: 'GND'}, value='100u 50V')
+    t1 = s.part('SMCJ18A', {1: 'VFUSE', 2: 'GND'})
+    cb = s.part('CP220', {1: 'VBAT', 2: 'GND'}, value='220u 50V')
     u1 = s.part('LM2596S', {1: 'VBAT', 2: 'SW', 3: 'GND', 4: '+5V', 5: 'GND'})
     ci = s.C('4.7uF', 'VBAT', 'GND', (u1.ref, '1'))
     d2 = s.part('B340A', {1: 'SW', 2: 'GND'})
     l1 = s.part('L33', {1: 'SW', 2: '+5V'}, value='33uH')
-    co = s.part('CP330', {1: '+5V', 2: 'GND'}, value='330u 16V')
+    co = s.part('CP330', {1: '+5V', 2: 'GND'}, value='330u 35V')
     co2 = s.C('10uF', '+5V', 'GND', (l1.ref, '2'))
-    u2 = s.part('AMS1117', {1: 'GND', 2: '+3V3', 3: '+5V'})
+    u2 = s.part('AZ1117', {1: 'GND', 2: '+3V3', 3: '+5V'})
     c3 = [s.C('10uF', '+5V', 'GND', (u2.ref, '3')).ref, s.C('10uF', '+3V3', 'GND', (u2.ref, '2')).ref]
     u3 = s.part('L78M05', {1: 'VBAT', 2: 'GND', 3: '+5VS'})
     c4 = [s.C('1uF', 'VBAT', 'GND', (u3.ref, '1')).ref, s.C('10uF', '+5VS', 'GND', (u3.ref, '3')).ref]
@@ -78,7 +78,7 @@ def design():
         j = s.part('TB4', {1: 'BATT', 2: 'BATT', 3: 'GND', 4: 'GND'})
         s.connector(j, 'Load supply, %s end' % side, ['BATT', 'BATT', 'GND', 'GND'])
         r['j_batt'].append(j.ref)
-    r['batt'] = [s.part('SMCJ28A', {1: 'BATT', 2: 'GND'}).ref, s.part('CP100', {1: 'BATT', 2: 'GND'}, value='100u 50V').ref, s.part('CP100', {1: 'BATT', 2: 'GND'}, value='100u 50V').ref]
+    r['batt'] = [s.part('SMCJ18A', {1: 'BATT', 2: 'GND'}).ref, s.part('CP220', {1: 'BATT', 2: 'GND'}, value='220u 50V').ref, s.part('CP220', {1: 'BATT', 2: 'GND'}, value='220u 50V').ref]
 
     # ------------------------------------------------------------------ processors
     s.section('3  The clever processor', 'Teensy 4.1 on two socket strips, so that it can be taken out and flashed on a desk. A diode keeps its USB port from feeding the board.')
@@ -311,7 +311,7 @@ def design():
     vn = {1: 'MOTP', 25: 'MOTP', 30: 'MOTP', 33: 'MOTP', 15: 'MOTN', 16: 'MOTN', 21: 'MOTN', 32: 'MOTN', 3: 'BATT', 13: 'BATT', 23: 'BATT', 31: 'BATT', 12: 'BATT', 4: 'INA', 10: 'INB', 5: 'ETB_DIAG', 9: 'ETB_DIAG',
           6: 'GND', 7: 'G_E', 8: 'CSENSE', 11: NC, 2: NC, 14: NC, 17: NC, 22: NC, 24: NC, 29: NC, 18: 'GND', 19: 'GND', 20: 'GND', 26: 'GND', 27: 'GND', 28: 'GND'}
     br = s.part('VNH5019', vn)
-    r['etb'] = [br.ref, s.part('CP100', {1: 'BATT', 2: 'GND'}, value='100u 50V').ref, s.C('100nF', 'BATT', 'GND', (br.ref, '3')).ref, s.R('1k', 'ETB_A', 'INA', (br.ref, '4')).ref, s.R('1k', 'ETB_B', 'INB', (br.ref, '10')).ref,
+    r['etb'] = [br.ref, s.part('CP220', {1: 'BATT', 2: 'GND'}, value='220u 50V').ref, s.C('100nF', 'BATT', 'GND', (br.ref, '3')).ref, s.R('1k', 'ETB_A', 'INA', (br.ref, '4')).ref, s.R('1k', 'ETB_B', 'INB', (br.ref, '10')).ref,
                 s.R('3.3k', '+3V3', 'ETB_DIAG', (br.ref, '5')).ref, s.R('1.5k', 'CSENSE', 'GND', (br.ref, '8')).ref, s.R('10k', 'CSENSE', 'ETB_I').ref, s.C('10nF', 'ETB_I', 'GND').ref, s.R('10k', 'G_E', 'GND', (br.ref, '7')).ref]
     je = s.part('TB2', {1: 'MOTP', 2: 'MOTN'})
     s.connector(je, 'Throttle motor', ['MOT+', 'MOT-'])
@@ -322,7 +322,7 @@ def design():
     r.update(j_etb=je.ref, relay=[qr.ref, dq.ref, jq.ref, s.R('10k', 'RLY_ON', 'GND', (qr.ref, '1')).ref])
 
     s.section('19  CAN', 'It may ask. It may not order (docs/security.md).')
-    can = s.ic('TJA1051', {1: 'CAN_TX', 4: 'CAN_RX', 6: 'CANL', 7: 'CANH', 8: 'GND'}, {'VCC': '+5V', 'VIO': '+3V3'})
+    can = s.ic('TCAN1051', {1: 'CAN_TX', 4: 'CAN_RX', 6: 'CANL', 7: 'CANH', 8: 'GND'}, {'VCC': '+5V', 'VIO': '+3V3'})
     rt = s.R('120R', 'CANH', 'CAN_T')
     jt = s.part('HDR2', {1: 'CAN_T', 2: 'CANL'}, value='120R')
     jc = s.part('TB3', {1: 'CANH', 2: 'CANL', 3: 'GND'})

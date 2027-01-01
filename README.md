@@ -274,12 +274,12 @@ DOUBLE plays the engine on a desk. It can be twelve sensors of any kind, on any 
 
 ![DOUBLE, the rig that plays the engine, rendered from its routed layout](docs/img/double-hero.jpg)
 
-The checks are tested too: a script sabotages each board, one way at a time, and every break must be noticed. That is how a throttle feed drawn as thin as a signal was caught after every rule check had passed it. Most parts were checked against their makers' documents, which caught two wrong ones; <!--n:hardware:parts_status.library:d-->8<!--/n--> rest on KiCad's library alone. The circuits, the differences from the simulator, and what is missing: [docs/hardware.md](docs/hardware.md).
+The checks are tested too: a script sabotages each board, one way at a time, and every break must be noticed. That is how a throttle feed drawn as thin as a signal was caught after every rule check had passed it. The parts were checked against their makers' documents, which ruled several out: one transistor, one diode and every surge suppressor would have failed or not fitted. The circuits, the differences from the simulator, and what is missing: [docs/hardware.md](docs/hardware.md).
 
 ## Limits
 
 - Simulated engines only. Nothing has run a real one.
-- The boards exist as files. None has been built, and a few parts are not confirmed by their makers' documents. By calculation, COLDREAD needs a fan when a V8 is held at full power, and a coil without its plug would burn its switch ([hardware/HEAT.md](hardware/HEAT.md)).
+- The boards exist as files. None has been built. By calculation, COLDREAD needs a fan when a V8 is held at full power, and a coil without its plug would burn its switch ([hardware/HEAT.md](hardware/HEAT.md)).
 - There is no firmware for the real chips yet. The ARM build and real chip timing are pending.
 - A bench research design. Not for road use. Not emissions certified.
 - Physical outputs are disabled by default and need a bench-enable link.

@@ -28,6 +28,6 @@ Change a board only in `hardware/tools/boards_*.py`, never in KiCad. Without KiC
 
 ## Next
 
-1. Read the makers' documents for the parts still marked library in [PARTS.md](PARTS.md): TJA1051, AMS1117, the screw terminals and the button. Choose makers for the generic ones. Write the result into `design.py`.
+1. Before ordering: find a push button that is still made, or leave it off. Supply 12 V only ([H18](decisions.md)). Order the layers as [HEAT.md](HEAT.md) says.
 2. Firmware guard for coils: stop one whose flyback stays at the clamp voltage or whose current passes 7 A ([HEAT.md](HEAT.md)). The heat itself is calculated.
 3. Firmware for the Pico of DOUBLE, from [PINOUT.md](PINOUT.md).

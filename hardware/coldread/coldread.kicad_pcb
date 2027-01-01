@@ -40157,7 +40157,7 @@
       (uuid "80ec9a45-67aa-5b13-8d46-c6de162f2987")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "SMCJ28A"
+    (property "Value" "SMCJ18A"
       (at 0 4.2 90)
       (layer "F.Fab")
       (uuid "fb0e8c26-795c-502c-a990-2499fbec2380")
@@ -40483,7 +40483,7 @@
       (uuid "1d81d1cd-8c54-5666-83dd-a56e4820215e")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "100u 50V"
+    (property "Value" "220u 50V"
       (at 0 6.3 90)
       (layer "F.Fab")
       (effects
@@ -41628,7 +41628,7 @@
       (uuid "327a4c28-da44-5759-af18-727ab86782a5")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "330u 16V"
+    (property "Value" "330u 35V"
       (at 0 6.3 90)
       (layer "F.Fab")
       (effects
@@ -41897,7 +41897,7 @@
       (uuid "cdb20cd1-dec9-586b-b94a-b753901657f4")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "AMS1117-3.3"
+    (property "Value" "AZ1117CH-3.3TRG1"
       (at 0 4.5 0)
       (layer "F.Fab")
       (uuid "00fd705d-cc10-58a6-9b4e-2851248bc345")
@@ -43589,7 +43589,7 @@
       (uuid "0c3efed6-e786-5feb-a2a2-be4ac3b871d4")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "100u 50V"
+    (property "Value" "220u 50V"
       (at 0 6.3 0)
       (layer "F.Fab")
       (effects
@@ -43988,7 +43988,7 @@
       (uuid "78036435-39cc-5d33-aec5-fd45758ae79c")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "TJA1051T/3"
+    (property "Value" "TCAN1051HGVDR"
       (at 0 3.4 0)
       (layer "F.Fab")
       (effects
@@ -44727,7 +44727,7 @@
       (uuid "26ef00f3-ca8c-58b8-a7ed-115f2ff0685d")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "SMCJ28A"
+    (property "Value" "SMCJ18A"
       (at 0 4.2 0)
       (layer "F.Fab")
       (uuid "a94ba884-a72a-5431-a0df-990f21844457")
@@ -65339,7 +65339,7 @@
       (uuid "6d8c8272-cfe8-5525-a30e-8926ef7c6e38")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "100u 50V"
+    (property "Value" "220u 50V"
       (at 0 6.3 90)
       (layer "F.Fab")
       (effects
@@ -65608,7 +65608,7 @@
       (uuid "04947308-7dd1-53f4-b2ef-92540442b243")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "100u 50V"
+    (property "Value" "220u 50V"
       (at 0 6.3 0)
       (layer "F.Fab")
       (effects

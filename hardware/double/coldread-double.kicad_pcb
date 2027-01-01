@@ -7818,7 +7818,7 @@
       (uuid "379fa577-e1ba-5fe3-a30b-86690fb017cd")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "SMBJ28A"
+    (property "Value" "SMBJ18A"
       (at 0 3.1 90)
       (layer "F.Fab")
       (uuid "13056530-ba7a-5171-8163-8903fb440745")
@@ -8144,7 +8144,7 @@
       (uuid "b6efc916-07b2-5050-8841-b0b5746c0a78")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "100u 50V"
+    (property "Value" "220u 50V"
       (at 0 6.3 0)
       (layer "F.Fab")
       (effects
@@ -17764,7 +17764,7 @@
       (uuid "a39e43da-27e7-5503-952e-24e1dcd349b4")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "TJA1051T/3"
+    (property "Value" "TCAN1051HGVDR"
       (at 0 3.4 90)
       (layer "F.Fab")
       (effects

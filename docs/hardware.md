@@ -103,7 +103,7 @@ What that found, and what would have been built without it:
 - The pin optimiser moved a gate's pull-down to a resistor whose other end was open.
 - The feed to the throttle bridge was as thin as a signal. Every rule check passed it. It is laid by hand now, and its width is [in the report](../hardware/REPORT.md).
 - The knock rectifier's diodes were drawn backwards.
-- The makers' documents showed that the small test transistor stood 400 V where the IGBT beside it may reach 420 V, and that the chosen diode comes in a case too big for its pads. Both were replaced.
+- The makers' documents showed that the small test transistor stood 400 V where the IGBT beside it may reach 420 V, that the chosen diode comes in a case too big for its pads, and that the surge suppressors let 45 V through to parts that stand 35. All were replaced.
 
 ```
 python3 hardware/tools/check_all.py            # everything above except KiCad
@@ -126,7 +126,8 @@ Order the boards with 35 micrometres of copper outside, at least 17.5 inside, an
 
 ## Before anyone orders one
 
-- [hardware/PARTS.md](../hardware/PARTS.md): <!--n:hardware:parts_status.UNCONFIRMED:d-->0<!--/n--> parts are marked UNCONFIRMED and <!--n:hardware:parts_status.library:d-->8<!--/n--> more rest on KiCad's library alone: the CAN chip, one 3.3 V regulator, the terminals and a button. Read the makers' documents.
+- [hardware/PARTS.md](../hardware/PARTS.md): <!--n:hardware:parts_status.confirmed:d-->46<!--/n--> kinds of part were checked against a maker's document. <!--n:hardware:parts_status.library:d-->1<!--/n--> was not: the push button of DOUBLE, which may no longer be made.
+- **12 V supply only.** The surge suppressors start to conduct at 20 V.
 - Firmware for either processor does not exist yet. The ARM build is pending.
 - Press B in KiCad to fill the zones. The files are written without them.
 
