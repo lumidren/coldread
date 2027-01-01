@@ -244,13 +244,47 @@ The hidden engines are a different simulator with different equations: crank-ang
 
 `cargo run --offline --release -p coldread-desk --bin desk` runs COLDREAD's firmware and DOUBLE's as two processes joined by a socket that carries pin frames and nothing else, with wire delay and noise. Then it runs the same engine in one process and compares a hash of every frame. They match to the last bit: the wires are all the two halves share.
 
+## The boards
+
+> **Designed and checked. Never built.** The pictures are path-traced from the routed files, not photographs.
+
+![COLDREAD, the engine computer, rendered from its routed layout](docs/img/coldread-hero.jpg)
+
+Eighteen identical outputs, because anything may be plugged into any of them. Two processors with a wall between them. Every gate needs both: a command from the clever one **and** a permission from the safety core. The gate supply runs through a red link and a transistor that only the safety core controls.
+
+| | DOUBLE | COLDREAD |
+|---|---|---|
+| What it is | plays the engine, on a desk | the engine computer |
+| Size, layers | <!--n:hardware:double.width_mm:d-->166<!--/n--> x <!--n:hardware:double.height_mm:d-->124<!--/n--> mm, <!--n:hardware:double.layers:d-->4<!--/n--> | <!--n:hardware:coldread.width_mm:d-->214<!--/n--> x <!--n:hardware:coldread.height_mm:d-->168<!--/n--> mm, <!--n:hardware:coldread.layers:d-->8<!--/n--> |
+| Parts, nets | <!--n:hardware:double.parts:d-->262<!--/n-->, <!--n:hardware:double.nets:d-->253<!--/n--> | <!--n:hardware:coldread.parts:d-->617<!--/n-->, <!--n:hardware:coldread.nets:d-->484<!--/n--> |
+| Connections routed | <!--n:hardware:double.routed:d-->774<!--/n--> of <!--n:hardware:double.connections:d-->774<!--/n--> | <!--n:hardware:coldread.routed:d-->1,757<!--/n--> of <!--n:hardware:coldread.connections:d-->1,757<!--/n--> |
+| Errors in the repo's own copper checker | <!--n:hardware:double.copper_errors:d-->0<!--/n--> | <!--n:hardware:coldread.copper_errors:d-->0<!--/n--> |
+| KiCad <!--n:hardware:coldread.kicad.kicad:s-->9.0.8<!--/n-->: schematic errors / board errors / unconnected | <!--n:hardware:double.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_unconnected:d-->0<!--/n--> | <!--n:hardware:coldread.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_unconnected:d-->0<!--/n--> |
+| KiCad warnings left | <!--n:hardware:double.kicad.drc_warnings:d-->1<!--/n--> | <!--n:hardware:coldread.kicad.drc_warnings:d-->1<!--/n--> |
+| Netlist guarantees that hold | <!--n:hardware:double.claims_held:d-->6<!--/n--> of <!--n:hardware:double.claims:d-->6<!--/n--> | <!--n:hardware:coldread.claims_held:d-->12<!--/n--> of <!--n:hardware:coldread.claims:d-->12<!--/n--> |
+| Power paths wide enough | <!--n:hardware:double.power_paths_ok:d-->3<!--/n--> of <!--n:hardware:double.power_paths:d-->3<!--/n--> | <!--n:hardware:coldread.power_paths_ok:d-->48<!--/n--> of <!--n:hardware:coldread.power_paths:d-->48<!--/n--> |
+| Built | no | no |
+
+| | |
+|---|---|
+| ![Eighteen ignition IGBTs, one under each pair of terminals](docs/img/coldread-close.jpg) | ![Parts, track layers and planes pulled apart](docs/img/coldread-exploded.jpg) |
+| ![The front](docs/img/coldread-front.jpg) | ![The back](docs/img/coldread-back.jpg) |
+
+DOUBLE plays the engine on a desk. It can be twelve sensors of any kind, on any wire, or a broken one.
+
+![DOUBLE, the rig that plays the engine, rendered from its routed layout](docs/img/double-hero.jpg)
+
+The checks are tested too: a script sabotages each board, one way at a time, and every break must be noticed. That is how a throttle feed drawn as thin as a signal was caught after every rule check had passed it. <!--n:hardware:parts_status.UNCONFIRMED:d-->7<!--/n--> parts are still marked UNCONFIRMED. The circuits, the differences from the simulator, and what is missing: [docs/hardware.md](docs/hardware.md).
+
 ## Limits
 
-- Simulated engines only, until hardware exists.
+- Simulated engines only. Nothing has run a real one.
+- The boards exist as files. None has been built, and some parts are unconfirmed.
+- There is no firmware for the real chips yet. The ARM build and real chip timing are pending.
 - A bench research design. Not for road use. Not emissions certified.
 - Physical outputs are disabled by default and need a bench-enable link.
 - Electronic throttle only. Low-resistance injectors and coils with their own igniter are refused.
-- Next real steps: the DOUBLE desk rig, then an engine on a professional test stand.
+- Next real steps: confirm the parts, build DOUBLE, then an engine on a professional test stand.
 
 ## Map
 
@@ -266,10 +300,13 @@ The hidden engines are a different simulator with different equations: crank-ang
 | `crates/link` | CAN that can only ask. Signed updates. |
 | `firmware/desk` | Both firmwares as separate processes. |
 | `crates/app`, `app/` | The demo. |
-| `docs/` | [Decisions](docs/decisions.md), [identifiability](docs/identifiability.md), [budget](docs/budget.md), [security and black box](docs/security.md), [failures](docs/failures.md), [prior art](docs/prior-art.md), [progress](docs/PROGRESS.md). |
+| `hardware/` | Both boards: [KiCad files](hardware/coldread), [report](hardware/REPORT.md), [parts](hardware/PARTS.md), [pinout](hardware/PINOUT.md), and the tools that make them. |
+| `docs/` | [Hardware](docs/hardware.md), [decisions](docs/decisions.md), [identifiability](docs/identifiability.md), [budget](docs/budget.md), [security and black box](docs/security.md), [failures](docs/failures.md), [prior art](docs/prior-art.md), [progress](docs/PROGRESS.md). |
 
 ## Credits
 
 Prior art is read and credited in [docs/prior-art.md](docs/prior-art.md). Every idea there is older than this project. The contribution here is the combination in one open project, in simulation so far.
+
+Footprints and symbol pinouts in `hardware/` come from the [KiCad libraries](https://www.kicad.org/libraries/license/), CC-BY-SA 4.0 with their design exception.
 
 MIT. Built by lumidren.
