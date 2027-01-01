@@ -22,17 +22,29 @@ None.
 
 Refusing is allowed. Refusing a sound engine is still a failure to run it.
 
-| Reason | Engines | Of those, sound engines |
-|---|---|---|
-| NoRhythm | 82 | 76 |
-| WheelTooCoarse | 52 | 50 |
-| CountMismatch | 47 | 4 |
-| NoMap | 30 | 16 |
-| TdcUncertain | 24 | 24 |
-| LowZInjector | 21 | 0 |
-| WheelNoReference | 14 | 0 |
-| WheelInconsistent | 3 | 2 |
-| NoInjector | 1 | 0 |
+| Reason | In plain words | Engines | Of those, sound engines |
+|---|---|---|---|
+| NoRhythm | The crank speed did not rise and fall clearly enough to count compressions. | 82 | 76 |
+| WheelTooCoarse | Fewer than 8 wheel teeth between one compression and the next. Too few to place top dead centre. | 52 | 50 |
+| CountMismatch | The injectors, coils and compressions counted do not agree. | 47 | 4 |
+| NoMap | No input fell like manifold pressure when the engine began to breathe. | 30 | 16 |
+| TdcUncertain | Top dead centre found, but only roughly. A first spark could kick the engine backwards. | 24 | 24 |
+| LowZInjector | An injector of only a few ohms. Not the kind it was told about. | 21 | 0 |
+| WheelNoReference | A wheel with teeth but no gap. Nothing marks a position. | 14 | 0 |
+| WheelInconsistent | The tooth pattern did not repeat from one turn to the next. | 3 | 2 |
+| NoInjector | No injector found on any output. | 1 | 0 |
+
+The two biggest reasons on sound engines, by number of cylinders:
+
+| Cylinders | Sound engines | NoRhythm | WheelTooCoarse |
+|---|---|---|---|
+| 1 | 89 | 19 | 0 |
+| 2 | 198 | 19 | 0 |
+| 3 | 144 | 3 | 0 |
+| 4 | 353 | 9 | 5 |
+| 5 | 60 | 2 | 2 |
+| 6 | 145 | 6 | 24 |
+| 8 | 104 | 18 | 19 |
 
 ## Never finished
 
@@ -49,6 +61,12 @@ It neither ran the engine nor said no. By number of cylinders:
 | 8 | 104 | 13 |
 
 Of the 62 sound ones, 6 never ran by themselves and 56 ran and died later.
+
+The safety core had cut an output at least once in 62 of those 62, against 26 of the 859 correct engines. That is a pattern, not a proven cause.
+
+## Wrong wires
+
+A wire can be read wrong without the engine being identified wrongly. 39 wires were: 38 on engines it refused, 1 on engines it never finished, 0 on engines counted as correct.
 
 ## Hurt the engine
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Writes docs/failures.md: every way the sealed run went wrong, with causes, from its raw results.
+Also writes docs/results/sealed_notes.json, the counts the README needs that sealed.json lacks.
 
     py -3.12 scripts/failures.py
 """
@@ -11,6 +12,20 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'docs', 'results', 'sealed', 'sealed.jsonl')
 OUT = os.path.join(ROOT, 'docs', 'failures.md')
+NOTES = os.path.join(ROOT, 'docs', 'results', 'sealed_notes.json')
+
+# What each refusal means. Each one is a check in crates/ecu/src/ecu.rs or rhythm.rs.
+REASONS = {
+    'NoRhythm': 'The crank speed did not rise and fall clearly enough to count compressions.',
+    'WheelTooCoarse': 'Fewer than 8 wheel teeth between one compression and the next. Too few to place top dead centre.',
+    'TdcUncertain': 'Top dead centre found, but only roughly. A first spark could kick the engine backwards.',
+    'NoMap': 'No input fell like manifold pressure when the engine began to breathe.',
+    'CountMismatch': 'The injectors, coils and compressions counted do not agree.',
+    'LowZInjector': 'An injector of only a few ohms. Not the kind it was told about.',
+    'WheelNoReference': 'A wheel with teeth but no gap. Nothing marks a position.',
+    'WheelInconsistent': 'The tooth pattern did not repeat from one turn to the next.',
+    'NoInjector': 'No injector found on any output.',
+}
 
 TRAPS = {
     'None': 'nothing wrong with it',
@@ -70,16 +85,26 @@ def main():
     else:
         t += ['None.']
     t += ['', '## Refused', '', 'Refusing is allowed. Refusing a sound engine is still a failure to run it.', '',
-          '| Reason | Engines | Of those, sound engines |', '|---|---|---|']
+          '| Reason | In plain words | Engines | Of those, sound engines |', '|---|---|---|---|']
     why = collections.Counter(r['refusal'] for r in by['refused'])
     fair = collections.Counter(r['refusal'] for r in by['refused'] if r['trap'] == 'None')
-    t += ['| %s | %d | %d |' % (k, n, fair[k]) for k, n in why.most_common()]
+    t += ['| %s | %s | %d | %d |' % (k, REASONS[k], n, fair[k]) for k, n in why.most_common()]
+    sizes = collections.Counter(r['n_cyl'] for r in sound)
+    hit = lambda k, n: sum(r['refusal'] == k and r['n_cyl'] == n for r in sound)
+    t += ['', 'The two biggest reasons on sound engines, by number of cylinders:', '',
+          '| Cylinders | Sound engines | NoRhythm | WheelTooCoarse |', '|---|---|---|---|']
+    t += ['| %d | %d | %d | %d |' % (n, sizes[n], hit('NoRhythm', n), hit('WheelTooCoarse', n)) for n in sorted(sizes)]
     t += ['', '## Never finished', '', 'It neither ran the engine nor said no. By number of cylinders:', '', '| Cylinders | Sound engines | Not finished |', '|---|---|---|']
     for n in sorted({r['n_cyl'] for r in sound}):
         t.append('| %d | %d | %d |' % (n, sum(r['n_cyl'] == n for r in sound), sum(r['n_cyl'] == n and r['outcome'] == 'unfinished' for r in sound)))
     stall = [r for r in by['unfinished'] if r['trap'] == 'None']
     t += ['', 'Of the %d sound ones, %d never ran by themselves and %d ran and died later.' % (
         len(stall), sum(r['crank_to_running'] is None for r in stall), sum(r['crank_to_running'] is not None for r in stall)),
+        '', 'The safety core had cut an output at least once in %d of those %d, against %d of the %d correct engines. That is a pattern, not a proven cause.' % (
+            sum(r['safety_cuts'] > 0 for r in stall), len(stall), sum(r['safety_cuts'] > 0 for r in by['correct']), len(by['correct'])),
+        '', '## Wrong wires', '',
+        'A wire can be read wrong without the engine being identified wrongly. %d wires were: %d on engines it refused, %d on engines it never finished, %d on engines counted as correct.' % (
+            sum(r['wires_wrong'] for r in rs), *(sum(r['wires_wrong'] for r in by[k]) for k in ('refused', 'unfinished', 'correct'))),
         '', '## Hurt the engine', '',
         '| | Engines | Events |', '|---|---|---|']
     for key, words in [('kickbacks', 'Kicked backwards by an early burn'), ('backfires', 'Lit with the intake open'), ('early_fires', 'Lit more than 60 degrees early'), ('knock_heavy', 'Heavy knock'), ('probe_sparks', 'A test pulse made a spark'), ('missed', 'Missed deadlines')]:
@@ -87,6 +112,26 @@ def main():
     t += ['', 'Look at any one of them with the seed in `docs/results/sealed/OPENED` and the raw line in `docs/results/sealed/sealed.jsonl`.', '']
     with open(OUT, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(t))
+    notes = {
+        'simulated': True,
+        'command': 'python3 scripts/failures.py',
+        'from': 'docs/results/sealed/sealed.jsonl',
+        'refused_all': {k: why[k] for k in REASONS},
+        'refused_sound': {k: fair[k] for k in REASONS},
+        'stopped_all': len(by['refused']) + len(by['unfinished']),
+        'stopped_all_share': (len(by['refused']) + len(by['unfinished'])) / len(rs),
+        'stopped_sound': sum(r['outcome'] in ('refused', 'unfinished') for r in sound),
+        'stopped_sound_share': sum(r['outcome'] in ('refused', 'unfinished') for r in sound) / len(sound),
+        'never_ran': sum(r['crank_to_running'] is None for r in stall),
+        'ran_then_died': sum(r['crank_to_running'] is not None for r in stall),
+        'wrong_wires_refused': sum(r['wires_wrong'] for r in by['refused']),
+        'wrong_wires_unfinished': sum(r['wires_wrong'] for r in by['unfinished']),
+        'wrong_wires_correct': sum(r['wires_wrong'] for r in by['correct']),
+        'heavy_knock_engines': sum(r['knock_heavy'] > 0 for r in rs),
+    }
+    with open(NOTES, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(notes, fh, indent=1)
+        fh.write('\n')
     print('wrote docs/failures.md: %d engines' % len(rs))
     return 0
 

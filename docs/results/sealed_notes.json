@@ -1,0 +1,37 @@
+{
+ "simulated": true,
+ "command": "python3 scripts/failures.py",
+ "from": "docs/results/sealed/sealed.jsonl",
+ "refused_all": {
+  "NoRhythm": 82,
+  "WheelTooCoarse": 52,
+  "TdcUncertain": 24,
+  "NoMap": 30,
+  "CountMismatch": 47,
+  "LowZInjector": 21,
+  "WheelNoReference": 14,
+  "WheelInconsistent": 3,
+  "NoInjector": 1
+ },
+ "refused_sound": {
+  "NoRhythm": 76,
+  "WheelTooCoarse": 50,
+  "TdcUncertain": 24,
+  "NoMap": 16,
+  "CountMismatch": 4,
+  "LowZInjector": 0,
+  "WheelNoReference": 0,
+  "WheelInconsistent": 2,
+  "NoInjector": 0
+ },
+ "stopped_all": 341,
+ "stopped_all_share": 0.2841666666666667,
+ "stopped_sound": 234,
+ "stopped_sound_share": 0.2140896614821592,
+ "never_ran": 6,
+ "ran_then_died": 56,
+ "wrong_wires_refused": 38,
+ "wrong_wires_unfinished": 1,
+ "wrong_wires_correct": 0,
+ "heavy_knock_engines": 109
+}
