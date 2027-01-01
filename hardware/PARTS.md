@@ -51,7 +51,7 @@ Every footprint is a KiCad 9 library file, copied unchanged into `hardware/coldr
 | [LM2596S-5.0/NOPB](https://www.ti.com/lit/ds/symlink/lm2596.pdf) | Step-down regulator, 5 V, 3 A, 40 V input | COLDREAD 1 | library |  |
 | [AMS1117-3.3](http://www.advanced-monolithic.com/pdf/ds1117.pdf) | Linear regulator, 3.3 V, 1 A | COLDREAD 1 | library |  |
 | [INA180A1IDBVR](https://www.ti.com/lit/ds/symlink/ina180.pdf) | Current sense amplifier, 20 V/V | COLDREAD 18 | library |  |
-| [SN74AHCT08PWR](https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf) | Four AND gates, 5 V supply, 3.3 V inputs | COLDREAD 5 | library | Pinout of the 7408 in the KiCad library. |
+| [SN74AHCT08PWR](https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf) | Four AND gates, 5 V supply, 3.3 V inputs | COLDREAD 5 | **UNCONFIRMED** | The gate lock depends on this part: with its supply off, 3.3 V on an input must not feed the chip. Read that from the data sheet before anything is built. Pinout of the 7408 in the KiCad library. |
 | [ADC128S102CIMT/NOPB](https://www.ti.com/lit/ds/symlink/adc128s102.pdf) | Eight-input 12-bit converter, 1 MSPS, SPI | COLDREAD 9 | **UNCONFIRMED** | Pinout taken from the KiCad symbol of the ST ADC1283, which is sold as pin-compatible. Check against the TI data sheet. |
 | [SN74HC138PWR](https://www.ti.com/lit/ds/symlink/sn74hc138.pdf) | Three-to-eight decoder | COLDREAD 1 | library |  |
 | [TLV9064IPWR](https://www.ti.com/lit/ds/symlink/tlv9064.pdf) | Four rail-to-rail amplifiers, 10 MHz | COLDREAD 3 | library |  |

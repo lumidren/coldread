@@ -26,6 +26,7 @@ Repo: `lumidren/coldread` on GitHub, branch `main`. Older notes may say STRANGER
 | Desk rig, two processes | `cargo run --offline --release -p coldread-desk --bin desk -- <engine> <seconds>` |
 | Sealed results to pages | `py -3.12 scripts/figure.py`, `scripts/failures.py`, `scripts/readme_sync.py` |
 | Was the opened seed the promised one | `py -3.12 scripts/seed_check.py` |
+| Every hardware check but KiCad's | `py -3.12 hardware/tools/check_all.py` (`--deep` breaks both boards on purpose) |
 | Fill numbers into pages | `py -3.12 scripts/readme_sync.py` |
 
 Traps: `cargo build --example x` builds only that example, not the bench. Commands that change files and then measure must be chained with `set -e`. Do not rebuild `coldread-app` while it runs.
@@ -39,7 +40,7 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 | Level 1, Level 2 | done and published |
 | Level 3: turbo, desk rig, comparison, ablation | done, final development results published |
 | Sealed run | DONE, once. 1,200 engines: 859 correct, 0 wrong, 274 refused, 67 never finished. Published in the README and `docs/failures.md` |
-| Boards | not started in this repo. Two are planned: DOUBLE (a bench rig that plays the engine) and COLDREAD (the engine computer) |
+| Boards: DOUBLE and COLDREAD | designed, routed, checked with the repo's checker and with KiCad, rendered. Never built. See `hardware/PROGRESS.md` |
 
 ## Known weaknesses (found on development engines, left as they are)
 
@@ -53,5 +54,8 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 
 ## Next steps, in order
 
-1. Boards: design, route, check and render DOUBLE, then COLDREAD. Then the hardware section of the README.
-2. `bash scripts/check.sh` from a fresh clone. Read the README on github.com in light, dark and phone width.
+1. Hardware: read the makers' documents for the parts that are not confirmed (`hardware/PARTS.md`). Nothing may be ordered before that.
+2. Firmware: an ARM build of `crates/ecu` for the Teensy and `crates/safety` for the Pico. Needs a toolchain that is not on the development machine. Pin tables: `hardware/PINOUT.md`.
+3. Build DOUBLE, then COLDREAD, and run the desk rig on real wires.
+
+Pending, and not claimed anywhere: a real board, a real engine, real chip timing.

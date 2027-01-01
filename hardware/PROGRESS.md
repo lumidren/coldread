@@ -2,18 +2,31 @@
 
 | Board | State |
 |---|---|
-| DOUBLE, the rig that plays the engine | routed, checked, KiCad run. Renders to do |
-| COLDREAD, the engine computer | to design |
+| DOUBLE, the rig that plays the engine | routed 100 %, own checker clean, KiCad clean, rendered |
+| COLDREAD, the engine computer | routed 100 %, own checker clean, KiCad clean, rendered |
+
+Numbers: [REPORT.md](REPORT.md). What the boards are: [docs/hardware.md](../docs/hardware.md). Why: [decisions.md](decisions.md).
 
 ## Commands, in order
 
+After any change to a part, a net or a place:
+
 ```
-python3 hardware/tools/pcb_route.py double      route: about half a minute. Needed after any change to a part, a net or a place
-python3 hardware/tools/pcb_check.py double      the repo's own copper checker
-python3 hardware/tools/build.py                 KiCad files, lists, PARTS.md, PINOUT.md, REPORT.md, docs/results/hardware.json
-python3 hardware/tools/kicad_check.py double    KiCad's ERC and DRC. Needs KiCad 9
+python3 hardware/tools/pcb_route.py double      about half a minute. Needs rustc
+python3 hardware/tools/pcb_route.py coldread    about a minute
+python3 hardware/tools/pcb_check.py             the repo's own copper checker
+python3 hardware/tools/build.py --pdf           KiCad files, lists, PARTS.md, PINOUT.md, REPORT.md, docs/results/hardware.json
+python3 hardware/tools/kicad_check.py           KiCad's ERC and DRC. Needs KiCad 9
 python3 hardware/tools/build.py                 again, to put KiCad's verdict in the report
-python3 hardware/tools/selftest.py double       breaks the board on purpose
+python3 hardware/tools/check_all.py --deep      everything except KiCad, and breaks both boards on purpose
+python3 hardware/tools/render3d.py              the pictures, about half an hour. Needs Node and Chrome
+python3 scripts/readme_sync.py                  the numbers on the pages
 ```
 
-Change a board only in `hardware/tools/boards_*.py`, never in KiCad.
+Change a board only in `hardware/tools/boards_*.py`, never in KiCad. Without KiCad the last verdict stays valid as long as the files do not change.
+
+## Next
+
+1. Read the makers' documents for every part marked UNCONFIRMED or library in [PARTS.md](PARTS.md). Write the result into `design.py`.
+2. Calculate heat in the IGBTs, the shunts and the regulators, and the current in the planes near the outputs.
+3. Firmware for the Pico of DOUBLE, from [PINOUT.md](PINOUT.md).

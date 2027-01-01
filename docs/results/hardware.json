@@ -67,9 +67,9 @@
   "width_mm": 166.0
  },
  "parts_status": {
-  "UNCONFIRMED": 6,
+  "UNCONFIRMED": 7,
   "confirmed": 2,
   "generic": 9,
-  "library": 30
+  "library": 29
  }
 }

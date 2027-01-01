@@ -72,7 +72,8 @@ CAT = {
     'ADC128S102': P(T16, 'ADC128S102CIMT/NOPB', 'Eight-input 12-bit converter, 1 MSPS, SPI', 'https://www.ti.com/lit/ds/symlink/adc128s102.pdf', 'UNCONFIRMED',
                     'Pinout taken from the KiCad symbol of the ST ADC1283, which is sold as pin-compatible. Check against the TI data sheet.', mark='128S102'),
     # logic
-    'AHCT08': P(T14, 'SN74AHCT08PWR', 'Four AND gates, 5 V supply, 3.3 V inputs', 'https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf', mark='HB08', note='Pinout of the 7408 in the KiCad library.'),
+    'AHCT08': P(T14, 'SN74AHCT08PWR', 'Four AND gates, 5 V supply, 3.3 V inputs', 'https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf', 'UNCONFIRMED', mark='HB08',
+                note='The gate lock depends on this part: with its supply off, 3.3 V on an input must not feed the chip. Read that from the data sheet before anything is built. Pinout of the 7408 in the KiCad library.'),
     'LV165': P(T16, 'SN74LV165APWR', 'Parallel-in shift register', 'https://www.ti.com/lit/ds/symlink/sn74lv165a.pdf', mark='LV165A', note='Pinout of the 74HC165 in the KiCad library.'),
     'AHC595': P(T16, 'SN74AHC595PWR', 'Shift register with output latch', 'https://www.ti.com/lit/ds/symlink/sn74ahc595.pdf', mark='HA595'),
     'AHCT595': P(T16, 'SN74AHCT595PWR', 'Shift register with output latch, 3.3 V inputs on a 5 V supply', 'https://www.ti.com/lit/ds/symlink/sn74ahct595.pdf', mark='HB595'),

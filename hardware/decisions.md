@@ -29,3 +29,35 @@ Shift-register bits, comparators, switch channels and module pins are equal to e
 ## H7. DOUBLE has no loads of its own
 
 Real injectors, coils and relays are plugged into the engine computer. DOUBLE only watches those wires. Dummy loads would have been big, hot, and a worse test.
+
+## H8. Eight layers for COLDREAD
+
+Six layers, two of them for tracks, never finished: first the board grew by 16 mm, then the chips were re-seated to shorten the wiring (`seats.py`), and dozens of nets still fought for the same gaps. Two inner track layers ended it at once. Board area came first, layers second, and no rule was loosened.
+
+## H9. The router takes back one connection, not a whole net
+
+It used to tear up every track of a net that was in the way. A clock that visits nine chips was relaid again and again. Now only the connection in the way goes, and the net is mended.
+
+## H10. The checker measures real contact
+
+Two pieces of copper on neighbouring grid cells are not always touching. A via and the end of a track were counted as joined with a hair of a gap between them. Signals are now checked on exact outlines.
+
+## H11. Power paths have a width
+
+A design rule check knows distances, not amperes. `board.power` lists the paths that carry current and how narrow they may get, and the checker finds the narrowest point. The throttle bridge, the logic supply and the relay are laid by hand. The widths are this project's choice. Heat was not calculated.
+
+## H12. One 20 mA sink for eighteen outputs
+
+The simulator gives every output its own. On the board one precise sink is shared through eighteen small 400 V transistors, and the firmware must walk through the outputs one at a time inside the 10 ms the ECU allows. One good sink beats eighteen poor ones.
+
+## H13. The mixture sensor has an outside controller
+
+The sensor needs a special chip whose documents were not available. The board takes the 0 to 5 V and the ready line that such controllers give.
+
+## H14. Divider resistors see about 215 V each
+
+Two 510 k resistors of size 1206 share the flyback. A usual 1206 is rated near 200 V for steady voltage and more for short peaks. Flyback lasts well under a millisecond. To be confirmed when a maker is chosen.
+
+## H15. What KiCad still says
+
+One warning on each board: its copy of the Pico footprint differs from the library. The writer leaves out the drawing's groups. The pads are compared one by one when the file is read back.
