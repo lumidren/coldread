@@ -1,0 +1,7 @@
+(version 1)
+
+# Nets that see ignition flyback, about 400 V: 1.0 mm to everything else.
+# Two pads of one part are left to its package, and checked at 0.2 mm like the rest.
+(rule "high voltage"
+  (constraint clearance (min 1.0mm))
+  (condition "A.NetClass == 'HV' && !(A.Type == 'Pad' && B.Type == 'Pad' && A.Parent == B.Parent)"))

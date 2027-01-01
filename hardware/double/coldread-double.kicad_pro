@@ -1,0 +1,213 @@
+{
+  "board": {
+    "design_settings": {
+      "defaults": {},
+      "rules": {
+        "min_clearance": 0.15,
+        "min_copper_edge_clearance": 0.3,
+        "min_hole_clearance": 0.25,
+        "min_hole_to_hole": 0.25,
+        "min_silk_clearance": 0.0,
+        "min_text_height": 0.5,
+        "min_text_thickness": 0.08,
+        "min_through_hole_diameter": 0.3,
+        "min_track_width": 0.2,
+        "min_via_annular_width": 0.13,
+        "min_via_diameter": 0.6
+      }
+    }
+  },
+  "meta": {
+    "filename": "coldread-double.kicad_pro",
+    "version": 3
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Default",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2147483647,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "HV",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 0,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      }
+    ],
+    "meta": {
+      "version": 4
+    },
+    "netclass_patterns": [
+      {
+        "netclass": "HV",
+        "pattern": "/OM1"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM10"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM11"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM12"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM13"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM14"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM15"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM16"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM17"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM18"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM2"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM3"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM4"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM5"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM6"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM7"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM8"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OM9"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT1"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT10"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT11"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT12"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT13"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT14"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT15"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT16"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT17"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT18"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT2"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT3"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT4"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT5"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT6"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT7"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT8"
+      },
+      {
+        "netclass": "HV",
+        "pattern": "/OUT9"
+      }
+    ]
+  }
+}
