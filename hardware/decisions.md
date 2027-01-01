@@ -44,7 +44,7 @@ Two pieces of copper on neighbouring grid cells are not always touching. A via a
 
 ## H11. Power paths have a width
 
-A design rule check knows distances, not amperes. `board.power` lists the paths that carry current and how narrow they may get, and the checker finds the narrowest point. The throttle bridge, the logic supply and the relay are laid by hand. The widths are this project's choice. Heat was not calculated.
+A design rule check knows distances, not amperes. `board.power` lists the paths that carry current and how narrow they may get, and the checker finds the narrowest point. The throttle bridge, the logic supply and the relay are laid by hand. The widths are this project's choice. Heat: see H17.
 
 ## H12. One 20 mA sink for eighteen outputs
 
@@ -76,3 +76,11 @@ They could be opened after the boards were first finished. Changed because of th
 Confirmed unchanged: the AND chips take 3.3 V on their inputs with no supply and do not feed on it. The gate lock depends on that.
 
 Not settled: the suppressor on the 12 V input starts to conduct above 28 V and its clamp voltage has not been read. The safety core's regulator stands 35 V. Use a bench supply, not a car's alternator.
+
+## H17. A fan instead of a new layout
+
+`hardware/tools/heat.py` finds that still air is not enough for a V8 held at full power. A fan is, with the board as it is. Heat sinks or more copper round the switches would mean a new layout, and every tab is at flyback voltage, so its copper must keep 1.0 mm from everything. The worst wiring, eight coils in a row, needs an earthed plate under the board instead.
+
+The board's own limit is set at 105 C, and every chip stays 25 degrees under its maker's limit. Both are this project's choice.
+
+The solver is checked against a formula and against figures from TI and ST. On ST's board it comes out about half too hot. It was left that way, because the error is on the safe side.

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Every hardware check that needs nothing but Python and rustc, in one go. Exit code 1 if anything is wrong.
 
-    python3 hardware/tools/check_all.py           generated files, netlists, copper, and the breaks on DOUBLE (about three minutes)
+    python3 hardware/tools/check_all.py           generated files, netlists, copper, and the breaks on DOUBLE (about five minutes)
     python3 hardware/tools/check_all.py --deep    also breaks COLDREAD on purpose (about four minutes more)
 
 KiCad's own verdict is not run here. build.py refuses the stored one if it belongs to other files.
@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main():
-    jobs = [('everything built from the descriptions is what is in the repo, and passes', ['build.py', '--check']), ('the checks notice a broken DOUBLE', ['selftest.py', 'double'])]
+    jobs = [('everything built from the descriptions is what is in the repo, and passes', ['build.py', '--check']), ('the checks notice a broken DOUBLE', ['selftest.py', 'double']),
+            ('the heat calculation still gives what is published, and its limits hold', ['heat.py', '--check'])]
     if '--deep' in sys.argv:
         jobs.append(('the checks notice a broken COLDREAD', ['selftest.py', 'coldread']))
     bad = 0

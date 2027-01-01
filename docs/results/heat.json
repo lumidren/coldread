@@ -1,0 +1,1944 @@
+{
+ "calculated_not_measured": true,
+ "coldread": {
+  "ground": {
+   "amps": 14.0,
+   "amps_per_mm": 1.24,
+   "sense_error_a": 0.07,
+   "sense_error_mv": 1.39,
+   "volts_lost": 0.008,
+   "watts": 0.09
+  },
+  "runs": {
+   "apart_fan": {
+    "board_max_c": 113.6,
+    "board_mean_c": 52.3,
+    "bus": {
+     "amps": 14.0,
+     "volts_lost": 0.122,
+     "watts": 1.29
+    },
+    "cooling": "A fan, 2 metres a second along the board",
+    "hottest_switch": {
+     "board_c": 113.0,
+     "chip_c": 154.4,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.47,
+     "what": "output 5, coil"
+    },
+    "room_max_c": 16,
+    "rows": [
+     {
+      "board_c": 102.1,
+      "chip_c": 143.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 1, coil"
+     },
+     {
+      "board_c": 104.4,
+      "chip_c": 126.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 2, injector"
+     },
+     {
+      "board_c": 109.3,
+      "chip_c": 150.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 3, coil"
+     },
+     {
+      "board_c": 108.8,
+      "chip_c": 131.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 4, injector"
+     },
+     {
+      "board_c": 113.0,
+      "chip_c": 154.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 110.4,
+      "chip_c": 132.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 6, injector"
+     },
+     {
+      "board_c": 112.9,
+      "chip_c": 154.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 110.6,
+      "chip_c": 133.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 8, injector"
+     },
+     {
+      "board_c": 112.4,
+      "chip_c": 153.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 9, coil"
+     },
+     {
+      "board_c": 108.4,
+      "chip_c": 130.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 10, injector"
+     },
+     {
+      "board_c": 109.5,
+      "chip_c": 150.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 11, coil"
+     },
+     {
+      "board_c": 105.1,
+      "chip_c": 127.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 104.4,
+      "chip_c": 145.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 13, coil"
+     },
+     {
+      "board_c": 98.3,
+      "chip_c": 120.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 94.5,
+      "chip_c": 135.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 15, coil"
+     },
+     {
+      "board_c": 81.5,
+      "chip_c": 103.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 16, injector"
+     },
+     {
+      "board_c": 68.1,
+      "chip_c": 71.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 17, other"
+     },
+     {
+      "board_c": 60.0,
+      "chip_c": 60.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 18, open"
+     },
+     {
+      "board_c": 39.5,
+      "chip_c": 44.3,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 42.7,
+      "chip_c": 62.5,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 51.2,
+      "chip_c": 63.8,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 39.4,
+      "chip_c": 72.2,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 38.6,
+      "chip_c": 76.4,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 30.6,
+    "total_w": 37.8,
+    "words": "The same sixteen, coil and injector in turn"
+   },
+   "engine_copper": {
+    "board_max_c": 86.1,
+    "board_mean_c": 47.8,
+    "bus": {
+     "amps": 10.2,
+     "volts_lost": 0.093,
+     "watts": 0.77
+    },
+    "cooling": "The same 2 metres a second, and inner copper of 35 micrometres",
+    "hottest_switch": {
+     "board_c": 85.6,
+     "chip_c": 119.2,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.0,
+     "what": "output 8, coil"
+    },
+    "room_max_c": 44,
+    "rows": [
+     {
+      "board_c": 68.3,
+      "chip_c": 84.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 1, injector"
+     },
+     {
+      "board_c": 71.8,
+      "chip_c": 88.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 2, injector"
+     },
+     {
+      "board_c": 75.3,
+      "chip_c": 91.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 3, injector"
+     },
+     {
+      "board_c": 81.0,
+      "chip_c": 114.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 82.5,
+      "chip_c": 116.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.02,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 79.7,
+      "chip_c": 82.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.16,
+      "what": "output 6, other"
+     },
+     {
+      "board_c": 84.4,
+      "chip_c": 118.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 85.6,
+      "chip_c": 119.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 83.6,
+      "chip_c": 100.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 84.5,
+      "chip_c": 118.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 10, coil"
+     },
+     {
+      "board_c": 82.9,
+      "chip_c": 117.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.04,
+      "what": "output 11, coil"
+     },
+     {
+      "board_c": 77.6,
+      "chip_c": 94.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 73.0,
+      "chip_c": 76.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 13, other"
+     },
+     {
+      "board_c": 73.7,
+      "chip_c": 90.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 74.7,
+      "chip_c": 91.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 77.3,
+      "chip_c": 110.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.94,
+      "what": "output 16, coil"
+     },
+     {
+      "board_c": 75.9,
+      "chip_c": 108.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.95,
+      "what": "output 17, coil"
+     },
+     {
+      "board_c": 70.6,
+      "chip_c": 87.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 18, injector"
+     },
+     {
+      "board_c": 38.8,
+      "chip_c": 43.6,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 41.0,
+      "chip_c": 60.9,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 52.1,
+      "chip_c": 64.7,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 38.5,
+      "chip_c": 71.3,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 38.0,
+      "chip_c": 75.8,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 24.1,
+    "total_w": 30.6,
+    "words": "The hottest engine of the 178 that ran: v8 498 cc/cyl at 6106 rpm"
+   },
+   "engine_fan": {
+    "board_max_c": 96.2,
+    "board_mean_c": 47.6,
+    "bus": {
+     "amps": 10.2,
+     "volts_lost": 0.093,
+     "watts": 0.77
+    },
+    "cooling": "A fan, 2 metres a second along the board",
+    "hottest_switch": {
+     "board_c": 95.7,
+     "chip_c": 129.3,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.0,
+     "what": "output 8, coil"
+    },
+    "room_max_c": 34,
+    "rows": [
+     {
+      "board_c": 72.2,
+      "chip_c": 88.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 1, injector"
+     },
+     {
+      "board_c": 77.0,
+      "chip_c": 93.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 2, injector"
+     },
+     {
+      "board_c": 81.8,
+      "chip_c": 98.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 3, injector"
+     },
+     {
+      "board_c": 89.9,
+      "chip_c": 123.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 91.8,
+      "chip_c": 125.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.02,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 87.1,
+      "chip_c": 89.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.16,
+      "what": "output 6, other"
+     },
+     {
+      "board_c": 94.0,
+      "chip_c": 127.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 95.7,
+      "chip_c": 129.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 92.7,
+      "chip_c": 109.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 94.3,
+      "chip_c": 127.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 10, coil"
+     },
+     {
+      "board_c": 92.1,
+      "chip_c": 126.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.04,
+      "what": "output 11, coil"
+     },
+     {
+      "board_c": 84.6,
+      "chip_c": 101.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 78.1,
+      "chip_c": 81.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 13, other"
+     },
+     {
+      "board_c": 79.4,
+      "chip_c": 95.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 81.0,
+      "chip_c": 97.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 85.3,
+      "chip_c": 118.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.94,
+      "what": "output 16, coil"
+     },
+     {
+      "board_c": 83.5,
+      "chip_c": 116.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.95,
+      "what": "output 17, coil"
+     },
+     {
+      "board_c": 75.9,
+      "chip_c": 92.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 18, injector"
+     },
+     {
+      "board_c": 38.6,
+      "chip_c": 43.4,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 41.4,
+      "chip_c": 61.3,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 52.5,
+      "chip_c": 65.1,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 38.7,
+      "chip_c": 71.5,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 38.0,
+      "chip_c": 75.7,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 24.1,
+    "total_w": 30.6,
+    "words": "The hottest engine of the 178 that ran: v8 498 cc/cyl at 6106 rpm"
+   },
+   "engine_plate": {
+    "board_max_c": 72.0,
+    "board_mean_c": 46.2,
+    "bus": {
+     "amps": 10.2,
+     "volts_lost": 0.093,
+     "watts": 0.77
+    },
+    "cooling": "Still air, and a finned plate of 1 K/W under the switches",
+    "hottest_switch": {
+     "board_c": 71.5,
+     "chip_c": 105.1,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.0,
+     "what": "output 8, coil"
+    },
+    "room_max_c": 57,
+    "rows": [
+     {
+      "board_c": 60.2,
+      "chip_c": 76.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 1, injector"
+     },
+     {
+      "board_c": 62.1,
+      "chip_c": 78.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 2, injector"
+     },
+     {
+      "board_c": 64.2,
+      "chip_c": 80.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 3, injector"
+     },
+     {
+      "board_c": 69.7,
+      "chip_c": 103.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 70.1,
+      "chip_c": 104.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.02,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 64.6,
+      "chip_c": 67.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.16,
+      "what": "output 6, other"
+     },
+     {
+      "board_c": 70.4,
+      "chip_c": 104.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 71.5,
+      "chip_c": 105.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 68.7,
+      "chip_c": 85.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 70.7,
+      "chip_c": 104.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 10, coil"
+     },
+     {
+      "board_c": 69.6,
+      "chip_c": 104.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.04,
+      "what": "output 11, coil"
+     },
+     {
+      "board_c": 63.8,
+      "chip_c": 80.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 59.0,
+      "chip_c": 62.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 13, other"
+     },
+     {
+      "board_c": 61.1,
+      "chip_c": 77.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 63.1,
+      "chip_c": 79.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 68.1,
+      "chip_c": 100.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.94,
+      "what": "output 16, coil"
+     },
+     {
+      "board_c": 67.8,
+      "chip_c": 100.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.95,
+      "what": "output 17, coil"
+     },
+     {
+      "board_c": 62.9,
+      "chip_c": 79.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 18, injector"
+     },
+     {
+      "board_c": 45.2,
+      "chip_c": 50.0,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 47.7,
+      "chip_c": 67.6,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 52.1,
+      "chip_c": 64.7,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 45.4,
+      "chip_c": 78.2,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 44.4,
+      "chip_c": 82.2,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 24.1,
+    "total_w": 30.6,
+    "words": "The hottest engine of the 178 that ran: v8 498 cc/cyl at 6106 rpm"
+   },
+   "engine_still": {
+    "board_max_c": 124.0,
+    "board_mean_c": 64.6,
+    "bus": {
+     "amps": 10.2,
+     "volts_lost": 0.093,
+     "watts": 0.77
+    },
+    "cooling": "Still air",
+    "hottest_switch": {
+     "board_c": 123.5,
+     "chip_c": 157.1,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.0,
+     "what": "output 8, coil"
+    },
+    "room_max_c": 6,
+    "rows": [
+     {
+      "board_c": 97.1,
+      "chip_c": 113.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 1, injector"
+     },
+     {
+      "board_c": 102.4,
+      "chip_c": 118.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 2, injector"
+     },
+     {
+      "board_c": 107.8,
+      "chip_c": 124.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 3, injector"
+     },
+     {
+      "board_c": 116.4,
+      "chip_c": 150.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 118.8,
+      "chip_c": 152.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.02,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 114.5,
+      "chip_c": 117.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.16,
+      "what": "output 6, other"
+     },
+     {
+      "board_c": 121.7,
+      "chip_c": 155.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 123.5,
+      "chip_c": 157.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 120.5,
+      "chip_c": 136.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 121.9,
+      "chip_c": 155.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.0,
+      "what": "output 10, coil"
+     },
+     {
+      "board_c": 119.5,
+      "chip_c": 153.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.04,
+      "what": "output 11, coil"
+     },
+     {
+      "board_c": 111.6,
+      "chip_c": 128.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 104.6,
+      "chip_c": 107.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 13, other"
+     },
+     {
+      "board_c": 105.6,
+      "chip_c": 122.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 107.0,
+      "chip_c": 123.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 110.9,
+      "chip_c": 143.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.94,
+      "what": "output 16, coil"
+     },
+     {
+      "board_c": 108.7,
+      "chip_c": 141.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.95,
+      "what": "output 17, coil"
+     },
+     {
+      "board_c": 100.8,
+      "chip_c": 117.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.98,
+      "what": "output 18, injector"
+     },
+     {
+      "board_c": 50.1,
+      "chip_c": 54.9,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 53.5,
+      "chip_c": 73.4,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 72.1,
+      "chip_c": 84.7,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 49.6,
+      "chip_c": 82.4,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 48.8,
+      "chip_c": 86.5,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 24.1,
+    "total_w": 30.6,
+    "words": "The hottest engine of the 178 that ran: v8 498 cc/cyl at 6106 rpm"
+   },
+   "four_still": {
+    "board_max_c": 90.3,
+    "board_mean_c": 51.6,
+    "bus": {
+     "amps": 6.1,
+     "volts_lost": 0.06,
+     "watts": 0.34
+    },
+    "cooling": "Still air",
+    "hottest_switch": {
+     "board_c": 89.7,
+     "chip_c": 122.9,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 1.97,
+     "what": "output 16, coil"
+    },
+    "room_max_c": 40,
+    "rows": [
+     {
+      "board_c": 64.6,
+      "chip_c": 64.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 1, open"
+     },
+     {
+      "board_c": 72.0,
+      "chip_c": 105.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 2, coil"
+     },
+     {
+      "board_c": 66.8,
+      "chip_c": 66.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 3, open"
+     },
+     {
+      "board_c": 65.7,
+      "chip_c": 65.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 4, open"
+     },
+     {
+      "board_c": 68.3,
+      "chip_c": 68.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 5, open"
+     },
+     {
+      "board_c": 74.9,
+      "chip_c": 93.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.09,
+      "what": "output 6, injector"
+     },
+     {
+      "board_c": 77.1,
+      "chip_c": 77.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 7, open"
+     },
+     {
+      "board_c": 85.2,
+      "chip_c": 117.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.94,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 84.2,
+      "chip_c": 102.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.11,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 80.8,
+      "chip_c": 99.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.11,
+      "what": "output 10, injector"
+     },
+     {
+      "board_c": 75.3,
+      "chip_c": 78.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 11, other"
+     },
+     {
+      "board_c": 72.6,
+      "chip_c": 72.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 12, open"
+     },
+     {
+      "board_c": 74.0,
+      "chip_c": 74.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 13, open"
+     },
+     {
+      "board_c": 79.3,
+      "chip_c": 81.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.16,
+      "what": "output 14, other"
+     },
+     {
+      "board_c": 88.5,
+      "chip_c": 122.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.01,
+      "what": "output 15, coil"
+     },
+     {
+      "board_c": 89.7,
+      "chip_c": 122.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.97,
+      "what": "output 16, coil"
+     },
+     {
+      "board_c": 81.7,
+      "chip_c": 81.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 17, open"
+     },
+     {
+      "board_c": 80.5,
+      "chip_c": 99.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.12,
+      "what": "output 18, injector"
+     },
+     {
+      "board_c": 46.6,
+      "chip_c": 51.4,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 49.2,
+      "chip_c": 69.1,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 62.0,
+      "chip_c": 74.6,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 46.6,
+      "chip_c": 79.4,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 45.8,
+      "chip_c": 83.5,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 12.7,
+    "total_w": 18.5,
+    "words": "The hottest four-cylinder engine: inline4 268 cc/cyl at 7129 rpm"
+   },
+   "packed_fan": {
+    "board_max_c": 128.4,
+    "board_mean_c": 52.2,
+    "bus": {
+     "amps": 14.0,
+     "volts_lost": 0.126,
+     "watts": 1.28
+    },
+    "cooling": "A fan, 2 metres a second along the board",
+    "hottest_switch": {
+     "board_c": 127.7,
+     "chip_c": 169.1,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.47,
+     "what": "output 5, coil"
+    },
+    "room_max_c": 2,
+    "rows": [
+     {
+      "board_c": 114.5,
+      "chip_c": 155.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 1, coil"
+     },
+     {
+      "board_c": 121.5,
+      "chip_c": 162.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 2, coil"
+     },
+     {
+      "board_c": 124.8,
+      "chip_c": 166.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 3, coil"
+     },
+     {
+      "board_c": 127.0,
+      "chip_c": 168.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 127.7,
+      "chip_c": 169.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 125.7,
+      "chip_c": 167.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 6, coil"
+     },
+     {
+      "board_c": 121.7,
+      "chip_c": 163.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 116.5,
+      "chip_c": 157.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 106.3,
+      "chip_c": 128.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 98.9,
+      "chip_c": 121.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 10, injector"
+     },
+     {
+      "board_c": 94.6,
+      "chip_c": 116.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 11, injector"
+     },
+     {
+      "board_c": 90.6,
+      "chip_c": 113.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 86.4,
+      "chip_c": 108.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 13, injector"
+     },
+     {
+      "board_c": 82.7,
+      "chip_c": 105.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 78.0,
+      "chip_c": 100.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 70.7,
+      "chip_c": 93.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 16, injector"
+     },
+     {
+      "board_c": 60.3,
+      "chip_c": 63.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 17, other"
+     },
+     {
+      "board_c": 53.9,
+      "chip_c": 53.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 18, open"
+     },
+     {
+      "board_c": 39.7,
+      "chip_c": 44.5,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 43.1,
+      "chip_c": 62.9,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 47.8,
+      "chip_c": 60.5,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 39.5,
+      "chip_c": 72.3,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 38.6,
+      "chip_c": 76.4,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 30.6,
+    "total_w": 37.8,
+    "words": "Eight of the hottest coil side by side, then eight of the hottest injector"
+   },
+   "packed_plate": {
+    "board_max_c": 91.6,
+    "board_mean_c": 49.9,
+    "bus": {
+     "amps": 14.0,
+     "volts_lost": 0.126,
+     "watts": 1.28
+    },
+    "cooling": "Still air, and a finned plate of 1 K/W under the switches",
+    "hottest_switch": {
+     "board_c": 91.0,
+     "chip_c": 132.4,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 2.47,
+     "what": "output 5, coil"
+    },
+    "room_max_c": 38,
+    "rows": [
+     {
+      "board_c": 87.4,
+      "chip_c": 128.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 1, coil"
+     },
+     {
+      "board_c": 89.8,
+      "chip_c": 131.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 2, coil"
+     },
+     {
+      "board_c": 90.3,
+      "chip_c": 131.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 3, coil"
+     },
+     {
+      "board_c": 90.8,
+      "chip_c": 132.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 91.0,
+      "chip_c": 132.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 89.6,
+      "chip_c": 131.0,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 6, coil"
+     },
+     {
+      "board_c": 87.3,
+      "chip_c": 128.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 84.4,
+      "chip_c": 125.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 77.4,
+      "chip_c": 99.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 73.4,
+      "chip_c": 95.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 10, injector"
+     },
+     {
+      "board_c": 71.7,
+      "chip_c": 94.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 11, injector"
+     },
+     {
+      "board_c": 70.3,
+      "chip_c": 92.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 69.1,
+      "chip_c": 91.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 13, injector"
+     },
+     {
+      "board_c": 68.0,
+      "chip_c": 90.3,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 66.0,
+      "chip_c": 88.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 62.5,
+      "chip_c": 84.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 16, injector"
+     },
+     {
+      "board_c": 55.5,
+      "chip_c": 58.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 17, other"
+     },
+     {
+      "board_c": 51.7,
+      "chip_c": 51.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 18, open"
+     },
+     {
+      "board_c": 46.5,
+      "chip_c": 51.3,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 49.6,
+      "chip_c": 69.4,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 50.7,
+      "chip_c": 63.3,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 46.5,
+      "chip_c": 79.3,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 45.3,
+      "chip_c": 83.1,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 30.6,
+    "total_w": 37.8,
+    "words": "Eight of the hottest coil side by side, then eight of the hottest injector"
+   },
+   "plug_off_plate": {
+    "board_max_c": 133.3,
+    "board_mean_c": 53.0,
+    "bus": {
+     "amps": 14.0,
+     "volts_lost": 0.126,
+     "watts": 1.28
+    },
+    "cooling": "Still air, and a finned plate of 1 K/W under the switches",
+    "hottest_switch": {
+     "board_c": 131.3,
+     "chip_c": 276.6,
+     "most_c": 175.0,
+     "part": "IGBT",
+     "watts": 8.64,
+     "what": "output 4, coil"
+    },
+    "room_max_c": -102,
+    "rows": [
+     {
+      "board_c": 96.8,
+      "chip_c": 138.2,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 1, coil"
+     },
+     {
+      "board_c": 102.3,
+      "chip_c": 143.8,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 2, coil"
+     },
+     {
+      "board_c": 110.2,
+      "chip_c": 151.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 3, coil"
+     },
+     {
+      "board_c": 131.3,
+      "chip_c": 276.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 8.64,
+      "what": "output 4, coil"
+     },
+     {
+      "board_c": 111.6,
+      "chip_c": 153.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 5, coil"
+     },
+     {
+      "board_c": 101.6,
+      "chip_c": 143.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 6, coil"
+     },
+     {
+      "board_c": 95.0,
+      "chip_c": 136.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 7, coil"
+     },
+     {
+      "board_c": 90.2,
+      "chip_c": 131.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 2.47,
+      "what": "output 8, coil"
+     },
+     {
+      "board_c": 82.1,
+      "chip_c": 104.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 9, injector"
+     },
+     {
+      "board_c": 77.3,
+      "chip_c": 99.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 10, injector"
+     },
+     {
+      "board_c": 75.3,
+      "chip_c": 97.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 11, injector"
+     },
+     {
+      "board_c": 73.7,
+      "chip_c": 96.1,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 12, injector"
+     },
+     {
+      "board_c": 72.3,
+      "chip_c": 94.7,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 13, injector"
+     },
+     {
+      "board_c": 71.1,
+      "chip_c": 93.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 14, injector"
+     },
+     {
+      "board_c": 69.1,
+      "chip_c": 91.5,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 15, injector"
+     },
+     {
+      "board_c": 65.5,
+      "chip_c": 87.9,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 1.33,
+      "what": "output 16, injector"
+     },
+     {
+      "board_c": 58.4,
+      "chip_c": 61.6,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.19,
+      "what": "output 17, other"
+     },
+     {
+      "board_c": 54.4,
+      "chip_c": 54.4,
+      "most_c": 175.0,
+      "part": "IGBT",
+      "watts": 0.0,
+      "what": "output 18, open"
+     },
+     {
+      "board_c": 47.4,
+      "chip_c": 52.2,
+      "most_c": 125.0,
+      "part": "LM2596S",
+      "watts": 0.59,
+      "what": "buck"
+     },
+     {
+      "board_c": 50.8,
+      "chip_c": 70.6,
+      "most_c": 125.0,
+      "part": "L78M05",
+      "watts": 0.95,
+      "what": "reg_s"
+     },
+     {
+      "board_c": 52.3,
+      "chip_c": 64.9,
+      "most_c": 150.0,
+      "part": "VNH5019",
+      "watts": 0.99,
+      "what": "throttle bridge, motor held at the stop"
+     },
+     {
+      "board_c": 47.3,
+      "chip_c": 80.1,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.23,
+      "what": "input diode"
+     },
+     {
+      "board_c": 46.0,
+      "chip_c": 83.8,
+      "most_c": 150.0,
+      "part": "B340A",
+      "watts": 0.27,
+      "what": "regulator diode"
+     }
+    ],
+    "switches_w": 36.8,
+    "total_w": 43.9,
+    "words": "Side by side again, and the plug wire of coil 4 has fallen off"
+   }
+  },
+  "supply": {
+   "buck": 0.593,
+   "d_buck": 0.27,
+   "d_in": 0.234,
+   "i33": 0.065,
+   "i5": 0.842,
+   "i5s": 0.098,
+   "i_in": 0.469,
+   "ldo": 0.11,
+   "reg_s": 0.955,
+   "spread": 2.09
+  },
+  "test_transistor": {
+   "board_c": 47.6,
+   "chip_c": 105.2,
+   "most_c": 150.0,
+   "watts": 0.29
+  }
+ },
+ "command": "python3 hardware/tools/heat.py",
+ "double": {
+  "amps": 0.184,
+  "board_max_c": 62.0,
+  "chip_c": 97.3,
+  "most_c": 125.0,
+  "room_max_c": 28,
+  "watts": 1.72
+ },
+ "energy": {
+  "coils": 634,
+  "engines_over": 2,
+  "largest_pulse_j": 0.2261,
+  "over_hot_rating": 5
+ },
+ "engines": 178,
+ "room_c": 25.0,
+ "trials": {
+  "st_16_cm2": {
+   "maker_a": 26.3,
+   "maker_ab": 18.8,
+   "solver_a": 44.0,
+   "solver_ab": 28.3
+  },
+  "st_8_cm2": {
+   "maker_a": 29.5,
+   "maker_ab": 21.5,
+   "solver_a": 48.4,
+   "solver_ab": 31.1
+  },
+  "strip": {
+   "book": 766.0,
+   "solver": 766.0
+  },
+  "ti_case_7": {
+   "maker_a": 20.0,
+   "solver_a": 19.4
+  }
+ }
+}
