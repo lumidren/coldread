@@ -17,8 +17,8 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'docs', 'img')
 KINDS = [('correct', 'Correct'), ('refused', 'Refused'), ('unfinished', 'Never finished'), ('wrong', 'Wrong')]
 # Checked for colour-blind separation in this order, on GitHub's own two page colours.
 MODES = {
-    'light': dict(ink='#1f2328', soft='#59636e', page='#ffffff', on='#ffffff', c=['#c67a00', '#2a78d6', '#1baf7a', '#e34948']),
-    'dark': dict(ink='#e6edf3', soft='#9198a1', page='#0d1117', on='#0d1117', c=['#c98500', '#3987e5', '#199e70', '#e66767']),
+    'light': dict(ink='#1f2328', soft='#59636e', page='#ffffff', on='#ffffff', c=['#2a78d6', '#c67a00', '#7a5cc7', '#e34948']),
+    'dark': dict(ink='#e6edf3', soft='#9198a1', page='#0d1117', on='#0d1117', c=['#3987e5', '#c98500', '#8f74d6', '#e66767']),
 }
 W, LEFT, RIGHT, TOP, ROW, BAR = 860, 130, 70, 78, 38, 22
 
