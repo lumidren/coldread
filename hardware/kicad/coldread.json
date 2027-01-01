@@ -2,7 +2,7 @@
  "what": "KiCad ERC and DRC on the files in hardware/coldread, zones filled by KiCad",
  "command": "python3 hardware/tools/kicad_check.py coldread",
  "kicad": "9.0.8",
- "files_sha256": "47e744db1d9155150a222554399cf84c0adb5283bb6364d42d0d1e1e6a653961",
+ "files_sha256": "7658bd0927dc1061adeb8216fe25d0c498c0ace83f4422b8a78344275d527be5",
  "zones_filled": true,
  "erc": {
   "errors": 0,

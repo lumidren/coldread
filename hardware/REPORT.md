@@ -11,13 +11,14 @@ Nobody has built these boards. No part of them has carried current. They are a b
 | Parts, nets, pins | 262, 253, 1059 |
 | Board | 166 x 124 mm, 4 layers |
 | Connections routed | 774 of 774 |
-| Vias, track | 880, 8.01 m |
+| Vias, track | 881, 8.01 m |
 | Own copper checker: shorts, clearance, high voltage, opens | 0, 0, 0, 0 |
 | Own copper checker: planes, overlaps, mechanics | 0, 0, 0 |
 | Smallest gap, track to pad | 0.20 mm |
 | Smallest gap round high-voltage copper | 1.00 mm, rule 1.0 |
+| Power paths wide enough | 3 of 3 |
 | Plane +5V | 69 barrels land on it, in 1 piece |
-| Plane GND | 240 barrels land on it, in 1 piece |
+| Plane GND | 241 barrels land on it, in 1 piece |
 | KiCad 9.0.8 ERC | 0 errors, 0 warnings |
 | KiCad 9.0.8 DRC | 0 errors, 1 warnings, 0 unconnected |
 | KiCad: board against schematic | 0 mismatches |
@@ -26,6 +27,14 @@ Nobody has built these boards. No part of them has carried current. They are a b
 KiCad warnings that are left:
 
 - 1 x Footprint 'RaspberryPi_Pico_SMD' does not match copy in library 'coldread'.
+
+The narrowest copper on each power path, in millimetres. A plated via counts as 0.8 mm, and a row of vias as their sum.
+
+| Path | Narrowest | Wanted |
+|---|---|---|
+| 12 V, plug to fuse | 1.0 | 0.6 |
+| 12 V, fuse to diode | 1.0 | 0.6 |
+| 12 V to the regulator | 0.6 | 0.6 |
 
 What the netlist must keep true. Each is a test that can fail:
 
@@ -43,14 +52,15 @@ What the netlist must keep true. Each is a test that can fail:
 | Parts, nets, pins | 617, 484, 2300 |
 | Board | 214 x 168 mm, 8 layers |
 | Connections routed | 1757 of 1757 |
-| Vias, track | 2423, 26.25 m |
+| Vias, track | 2447, 26.07 m |
 | Own copper checker: shorts, clearance, high voltage, opens | 0, 0, 0, 0 |
 | Own copper checker: planes, overlaps, mechanics | 0, 0, 0 |
 | Smallest gap, track to pad | 0.20 mm |
 | Smallest gap round high-voltage copper | 1.00 mm, rule 1.0 |
+| Power paths wide enough | 48 of 48 |
 | Plane +3V3 | 102 barrels land on it, in 1 piece |
 | Plane +5V | 98 barrels land on it, in 1 piece |
-| Plane GND | 546 barrels land on it, in 1 piece |
+| Plane GND | 547 barrels land on it, in 1 piece |
 | KiCad 9.0.8 ERC | 0 errors, 0 warnings |
 | KiCad 9.0.8 DRC | 0 errors, 1 warnings, 0 unconnected |
 | KiCad: board against schematic | 0 mismatches |
@@ -59,6 +69,25 @@ What the netlist must keep true. Each is a test that can fail:
 KiCad warnings that are left:
 
 - 1 x Footprint 'RaspberryPi_Pico_SMD' does not match copy in library 'coldread'.
+
+The narrowest copper on each power path, in millimetres. A plated via counts as 0.8 mm, and a row of vias as their sum.
+
+| Path | Narrowest | Wanted |
+|---|---|---|
+| load supply to the throttle bridge | 3.4 | 2.0 |
+| load supply, end to end | 2.6 | 2.6 |
+| throttle motor + | 2.6 | 1.8 |
+| throttle motor - | 2.6 | 1.8 |
+| logic supply, plug to fuse | 1.4 | 1.0 |
+| logic supply, fuse to diode | 1.8 | 1.0 |
+| logic supply to the 5 V regulator | 1.8 | 1.0 |
+| logic supply to the safety regulator | 0.6 | 0.6 |
+| regulator to coil | 1.4 | 1.0 |
+| safety 5 V to the gate link, a few milliamperes | 0.2 | 0.2 |
+| safety 5 V to the Pico | 0.6 | 0.6 |
+| relay | 1.0 | 1.0 |
+| every output, plug to switch | 1.4 | 1.4 |
+| every output, switch to shunt | 2.2 | 1.8 |
 
 What the netlist must keep true. Each is a test that can fail:
 
@@ -74,3 +103,7 @@ What the netlist must keep true. Each is a test that can fail:
 - PASS A 400 V wire meets only its terminal, its IGBT, its test transistor and the top of a 1 megohm divider.
 - PASS Nothing can drive a pin of either processor above 3.3 V.
 - PASS The main relay answers to the safety core alone.
+
+## The two boards together
+
+The four sensor plugs of DOUBLE and COLDREAD carry the same wires in the same order: yes.

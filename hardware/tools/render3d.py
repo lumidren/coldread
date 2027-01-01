@@ -31,6 +31,7 @@ OUT = os.path.join(ROOT, 'docs', 'img')
 CHROME = [c for c in (os.environ.get('CHROME', ''), 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome') if c and os.path.exists(c)][0]
 WORK = os.environ.get('COLDREAD_BUILD_DIR') or os.path.join(tempfile.gettempdir(), 'coldread-render')
 SCALE = 28                      # texture pixels per millimetre; close-ups use more
+LIFT = 0.15                     # between the sheets of the exploded view, as a part of the board's width
 FR4 = '#8c8358'
 MONO = "'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace"
 SANS = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
@@ -589,29 +590,29 @@ def main():
         png = trace(make_scene(name, entries(), cam, W, H, int(spp * samples), floor, (), exposure), name)
         compose(name + ('-draft' if draft else ''), png, W, H, tag)
         made.append(name)
-    for name, title, focus in (('double', 'DOUBLE', (95.0, 92.0)), ('coldread', 'COLDREAD', (62.0, 128.0))):
+    for name, title, focus in (('double', 'DOUBLE', (95.0, 92.0)), ('coldread', 'COLDREAD', (64.0, 140.0))):
         if not os.path.exists(os.path.join(os.path.dirname(HERE), 'layout', name + '.route.json')) or (only and not any(o.startswith(name) or o in name + '-' for o in only)):
             continue
         bw, bh = get(name)[0].width, get(name)[0].height
         big = max(bw, bh * 1.55)
         here = lambda n=name: get(n)      # noqa: E731
         front = lambda n=name: [Entry(get(n)[0], get(n)[1], (0.0, 0.0, 0.0))]      # noqa: E731
-        figure(name + '-hero', front, [bw / 2.0, bh * 0.47, 3.0], (238, 38, big * 2.15, 24, 1.6), title + '   REV A')
-        figure(name + '-front', front, [bw / 2.0, bh * 0.49, 0.0], (269.9, 84, big * 2.28, 24, 0.0), title + '   REV A   FRONT')
-        figure(name + '-back', lambda n=name: [Entry(get(n)[0], get(n)[1], (0.0, 0.0, 0.0), back=True)], [bw / 2.0, bh / 2.0, 0.0], (262, 66, big * 2.3, 23, 0.4), title + '   REV A   BACK', floor=-1.6)
+        figure(name + '-hero', front, [bw / 2.0, bh * 0.47, 3.0], (238, 36, big * 1.86, 24, 1.6), title + '   REV A')
+        figure(name + '-front', front, [bw / 2.0, bh * 0.49, 0.0], (269.9, 86, big * 1.86, 24, 0.0), title + '   REV A   FRONT')
+        figure(name + '-back', lambda n=name: [Entry(get(n)[0], get(n)[1], (0.0, 0.0, 0.0), back=True)], [bw / 2.0, bh / 2.0, 0.0], (264, 68, big * 1.95, 23, 0.4), title + '   REV A   BACK', floor=-1.6)
         figure(name + '-close', front, [focus[0], focus[1], 3.0], (246, 34, 120.0, 24, 1.3), title + '   REV A', scale=44, exposure=0.75)
 
         def exploded(n=name):
             board, route = get(n)
-            gap = bw * 0.13
+            gap = bw * LIFT
             out = [Entry(board, route, (0.0, 0.0, gap * 1.25), view=Parts(board)), Entry(board, route, (0.0, 0.0, 0.0), view=Bare(board, route))]
             for i, net in enumerate(board.plane_layers):
                 out.append(Entry(board, route, (0.0, 0.0, -gap * (i + 1)), view=Sheet(board, route, 'plane%d:%s' % (i, net))))
             out.append(Entry(board, route, (0.0, 0.0, -gap * (len(board.plane_layers) + 1)), view=Sheet(board, route, 'bottom')))
             return out
         levels = len(here()[0].plane_layers) + 1
-        figure(name + '-exploded', exploded, [bw / 2.0, bh / 2.0, -bw * 0.13 * (levels - 1.0) / 2.0], (236, 24, big * (2.35 + 0.18 * levels), 26, 0.0),
-               title + '   PARTS, TOP COPPER, %d PLANES, BOTTOM COPPER' % (levels - 1), scale=16, floor=-bw * 0.13 * (levels + 0.7), exposure=0.85)
+        figure(name + '-exploded', exploded, [bw / 2.0, bh / 2.0, -bw * LIFT * (levels - 1.3) / 2.0], (236, 27, big * (1.75 + 0.2 * levels), 26, 0.0),
+               title + '   PARTS, TOP COPPER, %d PLANES, BOTTOM COPPER' % (levels - 1), scale=16, floor=-bw * LIFT * (levels + 0.7), exposure=1.0)
     print('rendered: %s' % (', '.join(made) or 'nothing'))
 
 

@@ -18,6 +18,8 @@ inner planes) and asks:
               joining only what really lands on the same piece of plane.
   high volts  is any copper of a high-voltage net closer than 1.0 mm to other copper on its layer, or a
               barrel of one closer than 1.0 mm to a plane? Pads of one part are left out: the package sets those.
+  amperes     the narrowest point on the widest way between two pads of a power net: is it wide enough?
+              board.power lists the ways. A plated 0.3 mm via counts as 0.8 mm of track.
   mechanics   overlapping pads, overlapping bodies, copper too near the board edge or a
               mounting hole, copper under the Pico on the top layer.
 
@@ -373,10 +375,78 @@ def check(board, route):
                 c = j * W + i
                 if routed[0][c] or pour[0][c]:
                     mech.add('top copper under the Pico (%s)' % names[copper[0][c]])
-    return {'shorts': sorted(shorts), 'close': sorted(close), 'opens': sorted(opens), 'high': sorted(high),
+    amps = power_paths(board, route)
+    return {'shorts': sorted(shorts), 'amps': ['%s (%s) is %.1f mm wide at its narrowest, %.1f wanted' % x for x in amps if x[2] < x[3] - 1e-6], 'ways': amps, 'close': sorted(close), 'opens': sorted(opens), 'high': sorted(high),
             'pads': pad_overlaps(board), 'bodies': body_overlaps(board) + courtyard_overlaps(board), 'mechanics': sorted(mech),
             'planes': sorted(plane_errors), 'plane_pieces': plane_pieces,
             'smallest_high': round(smallest_high, 2), 'smallest_pad_clearance': round(smallest, 3), 'unconnected_pads': unconnected}
+
+
+VIA_AS_TRACK = 0.8      # mm of 35 um track with about the copper of the wall of one 0.3 mm via
+
+
+def power_paths(board, route):
+    """[(what, net, width found, width wanted)] for board.power: (what, net, (ref, pin), (ref, pin), mm)."""
+    out = []
+    for what, net, a, b, want in getattr(board, 'power', ()):
+        items = []
+        for pad in board.pads():
+            if pad.net == net:
+                x0, y0, x1, y1 = extent(pad.poly)
+                items.append((None if pad.th else (0,), 'pad', pad.poly, 0.0, 99.0, (pad.ref, pad.pin)))
+        for layer, pts, width, other in route.tracks:
+            if other == net:
+                items += [((layer,), 'line', (p, q), width / 2.0, width, None) for p, q in zip(pts, pts[1:])]
+        items += [(None, 'line', ((x, y), (x, y)), 0.3, VIA_AS_TRACK, None) for x, y, other in route.vias if other == net]
+        edges = []
+        for i, (la, ka, sa, ha, wa, _a) in enumerate(items):
+            A = extent(sa)
+            for j in range(i + 1, len(items)):
+                lb, kb, sb, hb, wb, _b = items[j]
+                if la and lb and la != lb:
+                    continue
+                B = extent(sb)
+                if B[0] - hb > A[2] + ha or A[0] - ha > B[2] + hb or B[1] - hb > A[3] + ha or A[1] - ha > B[3] + hb:
+                    continue
+                if ka == 'pad' and kb == 'pad':
+                    continue
+                if ka == 'pad' or kb == 'pad':
+                    poly, (p, q) = (sa, sb) if ka == 'pad' else (sb, sa)
+                    gap = seg_poly(p, q, poly)
+                else:
+                    gap = seg_seg(sa[0], sa[1], sb[0], sb[1])
+                if gap <= ha + hb - 0.01:
+                    edges.append((min(wa, wb), i, j))
+        # a row of vias between the same two pieces of copper carries the sum of them
+        meets = {}
+        for _w, i, j in edges:
+            for v, other in ((i, j), (j, i)):
+                if items[v][0] is None and items[v][1] == 'line' and not (items[other][0] is None and items[other][1] == 'line'):
+                    meets.setdefault(v, []).append(other)
+        rows = {}
+        for v, others in meets.items():
+            for a_ in others:
+                for b_ in others:
+                    if a_ < b_:
+                        rows[a_, b_] = rows.get((a_, b_), 0) + 1
+        edges += [(min(items[i][4], items[j][4], VIA_AS_TRACK * k), i, j) for (i, j), k in rows.items()]
+        edges.sort(reverse=True)
+        parent = list(range(len(items)))
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+        ends = [[k for k, it in enumerate(items) if it[5] == (ref, str(pin))] for ref, pin in (a, b)]
+        found = 0.0
+        for w, i, j in edges:
+            parent[find(i)] = find(j)
+            if any(find(x) == find(y) for x in ends[0] for y in ends[1]):
+                found = w
+                break
+        out.append((what, net, round(found, 2), want))
+    return out
 
 
 def touching(board, route):
@@ -493,7 +563,7 @@ def body_overlaps(board):
     return sorted(out)
 
 
-ERROR_KEYS = ('shorts', 'close', 'opens', 'planes', 'high', 'pads', 'bodies', 'mechanics')
+ERROR_KEYS = ('shorts', 'close', 'opens', 'planes', 'high', 'amps', 'pads', 'bodies', 'mechanics')
 
 
 def report(board, route, found, out=print):
@@ -501,8 +571,8 @@ def report(board, route, found, out=print):
     errors = sum(len(found[k]) for k in ERROR_KEYS) + len(route.failed)
     out('%-8s %3d parts  %3d of %3d connections  %3d vias  %6.0f mm of track   errors %d' % (
         board.name, len(board.placed), s['routed'], s['connections'], s['vias'], s['length'], errors))
-    out('    shorts %d   clearance %d   high voltage %d   opens %d   plane faults %d   overlapping pads %d   overlapping bodies %d   mechanics %d   listed open %d' % (
-        len(found['shorts']), len(found['close']), len(found['high']), len(found['opens']), len(found['planes']), len(found['pads']), len(found['bodies']),
+    out('    shorts %d   clearance %d   high voltage %d   thin power %d   opens %d   plane faults %d   overlapping pads %d   overlapping bodies %d   mechanics %d   listed open %d' % (
+        len(found['shorts']), len(found['close']), len(found['high']), len(found['amps']), len(found['opens']), len(found['planes']), len(found['pads']), len(found['bodies']),
         len(found['mechanics']), len(route.failed)))
     out('    smallest track-to-pad clearance %.2f mm   unconnected pads %d' % (found['smallest_pad_clearance'], found['unconnected_pads']))
     if board.hv:

@@ -407,6 +407,8 @@ def layout():
         pre.append(('OUT%d' % n, [(ref, str((n - 1) % 6 + 1), 0), (a, '1', -1)], [(0, x, snap(top)), (0, x, snap(y1 + 1.4))], 1))
         pre.append(('OM%d' % n, [(a, '2', 0), (c, '1', -1)], [(0, x, snap(y1 - 1.4)), (0, x, snap(y2 + 1.4))], 1))
     board.preroutes = pre
+    j, f, d1, _t, _c, reg = r['power']
+    board.power = [('12 V, plug to fuse', 'VIN', (j, '1'), (f, '1'), 0.6), ('12 V, fuse to diode', 'VFUSE', (f, '2'), (d1, '2'), 0.6), ('12 V to the regulator', 'VBAT', (d1, '1'), (reg, '1'), 0.6)]
     px, py = 26.6, 65.0
     board.keepouts_top.append((px - 25.5, py - 7.6, px + 25.5, py + 7.6))
     # ---- legend

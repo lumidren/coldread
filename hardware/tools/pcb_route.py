@@ -235,7 +235,7 @@ class Route(object):
             n = self.nid(pad.net) if pad.net else SHARED - 1
             cells = self.poly_cells(pad.poly, grow=0.1)     # a pad edge is never more than 0.1 mm past its cells
             self.pad_cells[id(pad)] = cells
-            if not pad.th and len(cells) * G * G <= 12.0:
+            if not pad.th and len(cells) * G * G <= 10.0:
                 for c in cells:
                     self.smd[c] = 1
             layers = self.sheets if pad.th else (0,)
@@ -288,7 +288,7 @@ class Route(object):
             cells = self.pad_cells[id(pad)]
             area = len(cells) * G * G
             px, py = pad.center
-            if area > 12.0:
+            if area > 10.0:
                 # an exposed pad or a large ground pad: vias inside it
                 xs, ys = [p[0] for p in pad.poly], [p[1] for p in pad.poly]
                 w, h = max(xs) - min(xs), max(ys) - min(ys)
@@ -576,7 +576,7 @@ class Route(object):
                 for c in self.poly_cells(p.poly, grow=0.02):
                     meets.setdefault((net, (c % self.W, c // self.W)), set()).add(0)
         before = len(self.vias)
-        self.vias = [v for v in self.vias if v[2] in self.planes or len(meets.get((v[2], self.cell(v[0], v[1])), ())) > 1]
+        self.vias = [v for v in self.vias if v[2] in self.planes or v in self.drawn_rows or len(meets.get((v[2], self.cell(v[0], v[1])), ())) > 1]
         return before - len(self.vias)
 
     # ---------------------------------------------------------- signals
@@ -1187,6 +1187,8 @@ def attempt(board, first=(), log=None):
     r.log = log
     r.prepare()
     r.preroute()
+    rows = set(x[1] for x in getattr(board, 'power', ()))
+    r.drawn_rows = set(v for v in r.vias if v[2] in rows)        # rows of vias drawn for current: all of them stay
     r.fanout()
     r.auto_escapes()
     for net in sorted(r.planes):

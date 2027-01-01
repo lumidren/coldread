@@ -58,7 +58,13 @@ def main():
     other = good.tracks[signals[0]][3]
     r.vias += [(round(0.4 * i, 2), round(board.height / 2.0 / 0.2) * 0.2, other) for i in range(2, int(board.width / 0.4) - 1)]
     expect('a row of vias across the board', 'planes', r)
-    # 6. each netlist guarantee, with one pin moved to the wrong net
+    # 6. a power track drawn thin
+    if getattr(board, 'power', None):
+        r = copy.deepcopy(good)
+        what, net = board.power[0][:2]
+        r.tracks = [(l, pts, 0.2 if n == net else w, n) for l, pts, w, n in r.tracks]
+        expect('thin copper on: ' + what, 'amps', r)
+    # 7. each netlist guarantee, with one pin moved to the wrong net
     for text, test in d.claims:
         saved = dict((p.ref, dict(p.nets)) for p in d.parts)
         broke = None

@@ -179,7 +179,7 @@ def build_board(name, out, work, want_pdf, report, summary):
         kicad['current'] = kicad['files_sha256'] == digest(folder, name)
     row = {'parts': len(parts), 'nets': len(d.nets()), 'pins': sum(len(p.nets) for p in parts), 'lines': lines, 'placed_smd': placed, 'layers': 2 + len(board.plane_layers), 'width_mm': board.width, 'height_mm': board.height,
            'connections': s['connections'], 'routed': s['routed'], 'open': len(route.failed), 'vias': s['vias'], 'track_m': round(s['length'] / 1000.0, 2), 'copper_errors': errors,
-           'claims': len(claims), 'claims_held': sum(ok for _t, ok in claims), 'smallest_clearance_mm': found['smallest_pad_clearance'], 'smallest_high_voltage_mm': found['smallest_high'] if board.hv else None,
+           'claims': len(claims), 'claims_held': sum(ok for _t, ok in claims), 'power_paths': len(found['ways']), 'power_paths_ok': sum(w[2] >= w[3] for w in found['ways']), 'smallest_clearance_mm': found['smallest_pad_clearance'], 'smallest_high_voltage_mm': found['smallest_high'] if board.hv else None,
            'problems': len(problems), 'kicad': {k: kicad[k] for k in ('kicad', 'current')} if kicad else None}
     if kicad:
         row['kicad'].update(erc_errors=kicad['erc']['errors'], erc_warnings=kicad['erc']['warnings'], drc_errors=kicad['drc']['errors'], drc_warnings=kicad['drc']['warnings'],
@@ -195,6 +195,8 @@ def build_board(name, out, work, want_pdf, report, summary):
          '| Smallest gap, track to pad | %.2f mm |' % found['smallest_pad_clearance']]
     if board.hv:
         o.append('| Smallest gap round high-voltage copper | %.2f mm, rule %.1f |' % (found['smallest_high'], pcb_check.HIGH))
+    if found['ways']:
+        o.append('| Power paths wide enough | %d of %d |' % (sum(w[2] >= w[3] for w in found['ways']), len(found['ways'])))
     for plane, info in sorted(found['plane_pieces'].items()):
         o.append('| Plane %s | %d barrels land on it, in %d piece |' % (plane, info['barrels'], info['pieces_used']))
     if kicad:
@@ -212,6 +214,13 @@ def build_board(name, out, work, want_pdf, report, summary):
     else:
         o.append('| KiCad ERC and DRC | not run |')
         problems.append('KiCad has not been run')
+    if found['ways']:
+        seen = {}
+        for what, _net, width, want in found['ways']:
+            key = ('every output, ' + what.split(', ', 1)[1]) if what.startswith('output ') else what
+            seen[key] = (min(width, seen.get(key, (99, 0))[0]), want)
+        o += ['', 'The narrowest copper on each power path, in millimetres. A plated via counts as %.1f mm, and a row of vias as their sum.' % pcb_check.VIA_AS_TRACK, '', '| Path | Narrowest | Wanted |', '|---|---|---|']
+        o += ['| %s | %.1f | %.1f |' % (k, a, b) for k, (a, b) in seen.items()]
     o += ['', 'What the netlist must keep true. Each is a test that can fail:', ''] + ['- %s %s.' % ('PASS' if ok else '**FAIL**', t) for t, ok in claims] + ['']
     if route.failed:
         o += ['Open connections:', ''] + ['- %s pin %s, net `%s`' % tuple(f) for f in route.failed] + ['']
@@ -241,6 +250,11 @@ def main():
         board, bad = build_board(name, out, work, '--pdf' in sys.argv, report, summary)
         made.append(board)
         problems += bad
+    if len(made) == 2:                          # the rig's plugs must match the engine computer's, wire for wire
+        plugs = [[b.design.connectors[x][1] for x in b.design.roles['plugs'][:4]] for b in made]
+        report += ['## The two boards together', '', 'The four sensor plugs of DOUBLE and COLDREAD carry the same wires in the same order: %s.' % ('yes' if plugs[0] == plugs[1] else '**NO**')]
+        if plugs[0] != plugs[1]:
+            problems.append('the plugs of the two boards do not match')
     page, states = parts_page(made)
     summary['parts_status'] = states
     summary['command'] = 'python3 hardware/tools/build.py'

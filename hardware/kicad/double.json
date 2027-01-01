@@ -2,7 +2,7 @@
  "what": "KiCad ERC and DRC on the files in hardware/double, zones filled by KiCad",
  "command": "python3 hardware/tools/kicad_check.py double",
  "kicad": "9.0.8",
- "files_sha256": "69ba27110ae4099f75c55d22b456a8751910630a8353dab55b008b3b045ebe62",
+ "files_sha256": "bc735f0562795b4e48221362756f7e9bc8d92f26f11dce00af01c766f1f5510d",
  "zones_filled": true,
  "erc": {
   "errors": 0,

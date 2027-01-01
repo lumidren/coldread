@@ -539,7 +539,7 @@ def layout():
     board.rails = set(D.RAILS) | {'VSYS', 'VFUSE', 'VIN', 'VTEENSY', '+5VA', 'VLINK'}
     board.hv = set(d.hv)
     board.wide = {'VIN': 3, 'VFUSE': 3, 'VBAT': 3, 'SW': 4, 'VSYS': 1, 'VTEENSY': 1, '+5VS': 1, 'MOTP': 4, 'MOTN': 4, '+5VA': 1, 'RLY': 2}
-    board.lay_first = ['MOTP', 'MOTN', 'SW', 'VIN', 'VFUSE']
+    board.lay_first = ['VIN', 'VFUSE', 'SW']
     board.lit = set(r['led_pwr'])
     p = L.Placer(board, d)
     top = H - L.FRONT
@@ -597,13 +597,13 @@ def layout():
     p.terminal(r['plugs'][4], plug_x['j5'], 'bottom')
     p.at(r['fuse'], 76.4, 18.8, 90)
     p.at(r['tvs_in'], 82.4, 20.6, 90)
-    p.at(r['d_in'], 76.4, 26.4, 90)
+    p.at(r['d_in'], 76.4, 26.4, 270)
     p.at(r['c_in'], 65.2, 36.8, 90)
-    p.at(r['buck'], 81.6, 39.6, 0)
-    p.at(r['c_buck'], 72.6, 48.0, 90)
-    p.at(r['d_buck'], 72.0, 53.4, 0)
-    p.at(r['coil'], 96.8, 44.0, 90)
-    p.at(r['c_out'], 110.6, 41.0, 90)
+    p.at(r['buck'], 81.6, 39.6, 180)
+    p.at(r['c_buck'], 81.0, 28.4, 0)
+    p.at(r['d_buck'], 99.0, 33.6, 0)
+    p.at(r['coil'], 98.8, 44.2, 90)
+    p.at(r['c_out'], 111.6, 41.0, 90)
     p.at(r['c_out2'], 110.6, 51.4, 0)
     p.at(r['ldo'], 122.0, 46.0, 0)
     p.at(r['reg_s'], 62.4, 50.4, 90)
@@ -680,10 +680,57 @@ def layout():
     board.extra_objs = [o.transform(f, 270) for o in turned]          # the Teensy on its sockets, for the pictures
     board.swapped = swap.optimise(board, swaps(d), board.rails, moves=300000)
     board.preroutes = output_tracks(board, d, top, snap)
+    board.preroutes += power_tracks(r)
+    # where real current flows, and how narrow the copper may get on the way
+    jb, br, ch = r['j_batt'], r['etb'][0], r['ch']
+    board.power = [('load supply to the throttle bridge', 'BATT', (jb[1], '1'), (br, '31'), 2.0), ('load supply, end to end', 'BATT', (jb[0], '1'), (jb[1], '1'), 2.6),
+                   ('throttle motor +', 'MOTP', (br, '33'), (r['j_etb'], '1'), 1.8), ('throttle motor -', 'MOTN', (br, '32'), (r['j_etb'], '2'), 1.8),
+                   ('logic supply, plug to fuse', 'VIN', (r['j_pwr'], '1'), (r['fuse'], '1'), 1.0), ('logic supply, fuse to diode', 'VFUSE', (r['fuse'], '2'), (r['d_in'], '2'), 1.0),
+                   ('logic supply to the 5 V regulator', 'VBAT', (r['d_in'], '1'), (r['buck'], '1'), 1.0), ('logic supply to the safety regulator', 'VBAT', (r['d_in'], '1'), (r['reg_s'], '1'), 0.6),
+                   ('regulator to coil', 'SW', (r['buck'], '2'), (r['coil'], '1'), 1.0), ('safety 5 V to the gate link, a few milliamperes', '+5VS', (r['reg_s'], '3'), (r['gate'][0], '1'), 0.2),
+                   ('safety 5 V to the Pico', '+5VS', (r['reg_s'], '3'), (r['d_pico'], '2'), 0.6), ('relay', 'RLY', (r['relay'][0], '3'), (r['relay'][2], '2'), 1.0)]
+    for n in CH:
+        j, pin = r['j_out'][(n - 1) // 3], {0: '6', 1: '4', 2: '2'}[(n - 1) % 3]
+        board.power += [('output %d, plug to switch' % n, 'OUT%d' % n, (j, pin), (ch[n]['q'], '2'), 1.4), ('output %d, switch to shunt' % n, 'E%d' % n, (ch[n]['q'], '3'), (ch[n]['rs'], '1'), 1.8)]
     px, py = 26.6, my
     board.keepouts_top.append((px - 25.5, py - 7.6, px + 25.5, py + 7.6))
     legend(board, d, L)
     return board
+
+
+def power_tracks(r):
+    """The throttle bridge, the logic supply and the relay, laid by hand. The bridge stands on rows of vias: the load supply
+    reaches it on the bottom layer, and each motor wire leaves on an inner layer of its own."""
+    br, je, jb = r['etb'][0], r['j_etb'], r['j_batt'][1]
+    pre = []
+
+    def stand(net, layer, xs, ys):
+        for x in xs:
+            for y in ys:
+                pre.append((net, [], [(0, x, y), (layer, x, y)], 0))
+    pre.append(('BATT', [(jb, '1', 0)], [(1, 208.0, 132.4), (1, 204.2, 132.4), (1, 204.2, 109.8), (1, 200.8, 106.4), (1, 186.4, 106.4)], 8))
+    pre.append(('BATT', [], [(1, 183.0, 106.4), (1, 190.0, 106.4)], 10))
+    stand('BATT', 1, (182.4, 184.0, 185.6, 187.2, 188.8, 190.4), (105.0, 107.6))
+    pre.append(('BATT', [(br, '31', 0)], [(0, 186.4, 105.0), (0, 186.4, 107.6)], 2))
+    pre.append(('BATT', [], [(1, 183.8, 106.4), (1, 183.8, 95.4)], 6))
+    pre.append(('BATT', [(r['etb'][1], '1', 0)], [(0, 183.8, 93.4), (0, 183.8, 95.4)], 5))
+    stand('BATT', 1, (182.8, 183.8, 184.8), (95.4,))
+    pre.append(('BATT', [], [(0, 182.8, 95.4), (0, 184.8, 95.4)], 1))
+    pre.append(('MOTP', [(je, '1', -1)], [(2, 180.4, 111.0), (2, 198.2, 111.0), (2, 207.8, 101.4)], 6))
+    stand('MOTP', 2, (180.2, 181.2, 182.2, 183.2, 184.2), (110.6, 111.8))
+    pre.append(('MOTP', [(br, '33', 0)], [(0, 182.2, 110.6), (0, 182.2, 111.8)], 2))
+    pre.append(('MOTN', [(je, '2', -1)], [(3, 188.6, 114.0), (3, 200.4, 114.0), (3, 207.8, 106.6)], 6))
+    stand('MOTN', 3, (188.6, 189.6, 190.6, 191.6, 192.6), (113.4, 114.6))
+    pre.append(('MOTN', [(br, '32', 0)], [(0, 190.6, 113.4), (0, 190.6, 114.6)], 2))
+    pre.append(('VFUSE', [(r['fuse'], '2', 0), (r['d_in'], '2', -1)], [(0, 76.4, 21.0), (0, 76.4, 24.4)], 4))
+    pre.append(('VBAT', [(r['d_in'], '1', 0), (r['buck'], '1', -1)], [(0, 76.4, 28.4), (0, 76.4, 31.0), (0, 84.0, 31.0), (0, 89.2, 36.2)], 4))
+    pre.append(('VBAT', [(r['c_buck'], '1', -1)], [(0, 79.6, 31.0), (0, 79.6, 28.4)], 2))
+    pre.append(('VBAT', [(r['c_in'], '1', -1)], [(0, 76.4, 31.0), (0, 65.4, 31.0)], 4))
+    pre.append(('VBAT', [(r['c_in'], '1', 0), (r['reg_s'], '1', -1)], [(0, 64.4, 33.0), (0, 61.0, 36.4), (0, 60.2, 37.2), (0, 60.2, 45.0)], 1))
+    pre.append(('SW', [(r['buck'], '2', 0), (r['coil'], '1', -1)], [(0, 89.2, 38.0), (0, 97.0, 38.0)], 3))
+    pre.append(('RLY', [(r['relay'][0], '3', 0), (r['relay'][2], '2', -1)], [(0, 15.8, 109.0), (0, 15.8, 107.4), (0, 6.0, 97.6)], 2))
+    pre.append(('RLY', [(r['relay'][1], '2', -1)], [(0, 6.0, 97.6), (0, 6.0, 93.0)], 2))
+    return pre
 
 
 def output_tracks(board, d, top, snap):
