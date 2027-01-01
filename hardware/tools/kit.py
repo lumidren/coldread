@@ -266,6 +266,7 @@ class Board(object):
 # Layout: big parts in a row, small parts in a grid under them, one box per section.
 # --------------------------------------------------------------------------
 PAD = 7.62
+WIDE = 300.0
 TITLE = 10.16
 CELL_TWO = 10 * G
 CELL_THREE = 18 * G
@@ -292,20 +293,30 @@ def layout(board, page_width=760.0):
     for section in board.sections:
         big = [part for part in section['parts'] if part.symbol.kind == 'ic']
         small = [part for part in section['parts'] if part.symbol.kind != 'ic']
-        top = max([part.symbol.ymax for part in big] or [0]) + 2 * G
-        bottom = max([-part.symbol.ymin for part in big] or [0]) + 2 * G
-        cursor = PAD
-        base = snap(TITLE + PAD + top)
+        # the big parts, in rows that stay narrow enough to read on a page
+        rows, cursor = [[]], PAD
         for part in big:
-            x = snap(cursor + side_room(part, 'L') - part.symbol.xmin, G)
-            part.x, part.y = x, snap(base - (0 if len(part.symbol.pins) % 2 else 0), H)
-            # Symbols with an even number of rows sit half a pitch off; keep their pins on the grid.
-            cursor = x + part.symbol.xmax + max(side_room(part, 'R'), label_width(part.value) - part.symbol.xmax) + 3 * G
-        big_width = cursor
+            need = side_room(part, 'L') - part.symbol.xmin + part.symbol.xmax + max(side_room(part, 'R'), label_width(part.value) - part.symbol.xmax) + 3 * G
+            if rows[-1] and cursor + need > WIDE:
+                rows.append([])
+                cursor = PAD
+            rows[-1].append(part)
+            cursor += need
+        big_width, down = 0.0, TITLE + PAD
+        for row in rows:
+            if not row:
+                continue
+            base = snap(down + max(part.symbol.ymax for part in row) + 2 * G)
+            cursor = PAD
+            for part in row:
+                x = snap(cursor + side_room(part, 'L') - part.symbol.xmin, G)
+                part.x, part.y = x, snap(base, H)
+                cursor = x + part.symbol.xmax + max(side_room(part, 'R'), label_width(part.value) - part.symbol.xmax) + 3 * G
+            big_width = max(big_width, cursor)
+            down = base + max(-part.symbol.ymin for part in row) + 4 * G
         width = max(big_width, 6 * CELL_TWO + 2 * PAD, label_width(section['name']) * 2.2 + 2 * PAD)
-        y = snap((base + bottom + 6 * G) if big else (TITLE + PAD + 3 * G), G)
+        y = snap((down + 4 * G) if big else (TITLE + PAD + 3 * G), G)
         x = PAD
-        used_rows = 0
         for part in small:
             cell = {'two': CELL_TWO, 'three': CELL_THREE, 'one': CELL_ONE}[part.symbol.kind]
             if x + cell > width - PAD + 0.01:
@@ -314,8 +325,7 @@ def layout(board, page_width=760.0):
             offset = cell - 6 * G if part.symbol.kind == 'three' else 2 * G
             part.x, part.y = snap(x + offset, G), snap(y, G)
             x += cell
-            used_rows = 1
-        height = (y + 4 * G) if small else (base + bottom)
+        height = (y + 4 * G) if small else down
         section['w'], section['h'] = snap(width, G), snap(height + PAD, G)
 
     # Shelves across the page.

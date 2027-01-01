@@ -129,7 +129,7 @@ def parts_page(made):
                 used.setdefault(key, {}).setdefault(board.name, []).extend(ps)
     o = ['# Parts', '', 'Written by `hardware/tools/build.py` from `hardware/tools/design.py`. Do not edit by hand.', '',
          '- **confirmed**: the pinout was read from the maker\'s own document.',
-         '- **library**: pinout and footprint are those of the KiCad 9 library. The maker\'s document has not been opened, because its website is blocked where this was built.',
+         '- **library**: pinout and footprint are those of the KiCad 9 library. The maker\'s document named here could not be reached from where this was built, and has not been read.',
          '- **generic**: any part of this value, size and rating.',
          '- **UNCONFIRMED**: something must be checked before anything is ordered. The note says what.', '',
          'Every footprint is a KiCad 9 library file, copied unchanged into `hardware/coldread.pretty`.', '', '| Part | What | On | Status | Note |', '|---|---|---|---|---|']

@@ -134,6 +134,8 @@ def design():
         r['j_out'].append(j.ref)
     for n in CH:
         k = str(n)
+        if n % 3 == 1:
+            s.section('6.%d  Outputs %d to %d' % (n // 3 + 1, n, n + 2), 'One of six identical groups.')
         q = s.part('IGBT', {1: 'GATE' + k, 2: 'OUT' + k, 3: 'E' + k})
         rs = s.R('20m', 'E' + k, 'GND', size='2512')
         u = s.ic('INA180A1', {1: 'RAW' + k, 2: 'GND', 3: 'E' + k, 4: 'GND', 5: '+5V'}, {'GND': 'GND', 'V+': '+5V'})

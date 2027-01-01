@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifies the whole repo on this machine. No network, no installs.
 #
-#   bash scripts/check.sh          everything (about ten minutes)
+#   bash scripts/check.sh          everything (ten to fifteen minutes)
 #   bash scripts/check.sh --fast   unit tests, the walls, and that every number on a page matches its file
 #
 # GitHub Actions may be unavailable, so this script is the gate.
@@ -94,5 +94,8 @@ sys.exit(0 if d['hidden'] and d['phase'] in ('Electrical', 'WaitCrank') else 'ap
 curl -s -m 5 "http://127.0.0.1:$PORT/" | grep -q -i "coldread"
 kill $APP 2>/dev/null
 trap - EXIT
+
+step "hardware: netlists, copper, generated files, and that the checks can fail"
+bash scripts/heavy.sh $PY hardware/tools/check_all.py
 
 printf '\nfull check passed\n'
