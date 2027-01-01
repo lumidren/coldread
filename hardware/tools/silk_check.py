@@ -4,7 +4,7 @@ import math
 import sys
 
 sys.dont_write_bytecode = True
-import boards  # noqa: E402
+import layouts as boards  # noqa: E402
 
 
 def text_box(item):
@@ -45,7 +45,7 @@ def check(board):
 
 if __name__ == '__main__':
     bad = 0
-    for name in sys.argv[1:] or ('base', 'dip', 'soic', 'tri'):
+    for name in sys.argv[1:] or list(boards.ORDER):
         found = check(boards.build(name))
         bad += len(found)
         print('%-5s %d legend(s) on pads' % (name, len(found)))
