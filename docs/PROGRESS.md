@@ -37,9 +37,9 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 | ECU, safety core, link (CAN, updates), hidden engine, both generators | done. ECU frozen at tag `ecu-frozen`; do not change it after the sealed run |
 | Demo | done |
 | Level 1, Level 2 | done and published |
-| Level 3: turbo, desk rig, comparison, ablation | code done, final development results being produced from the frozen build |
-| Sealed run | NOT RUN YET. Run it only after the development results have been read and committed |
-| Boards | a parallel agent is working in `hardware/`; see `hardware/PROGRESS.md` |
+| Level 3: turbo, desk rig, comparison, ablation | done, final development results published |
+| Sealed run | DONE, once. 1,200 engines: 859 correct, 0 wrong, 274 refused, 67 never finished. Never run it again, never tune on it |
+| Boards | paused. Only copied tools and unreviewed part notes, not committed. No board is designed |
 
 ## Known weaknesses (found on development engines, left as they are)
 
@@ -51,7 +51,5 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 
 ## Next steps, in order
 
-1. Read the development results, `readme_sync.py`, commit.
-2. The sealed run. `failures.py`, `readme_sync.py`, commit, push. Change nothing in the ECU.
-3. Boards: review the agent's work, add the hardware section and renders to the README.
-4. `bash scripts/check.sh` from a fresh clone. Read the README on github.com in light, dark and phone width.
+1. Boards: review the part notes, design DOUBLE, then the main board, add the hardware section and renders to the README.
+2. `bash scripts/check.sh` from a fresh clone. Read the README on github.com in light, dark and phone width.
