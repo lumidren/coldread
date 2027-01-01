@@ -101,6 +101,37 @@ def court(name):
     return (min(xs), min(ys), max(xs), max(ys)) if xs else None
 
 
+def silk(name):
+    """What the footprint prints on the top: polylines (points, width, filled), y up."""
+    out = []
+    f = footprint(name)
+    for kind in ('fp_line', 'fp_poly', 'fp_circle', 'fp_arc', 'fp_rect'):
+        for g in S.kids(f, kind):
+            layer = S.kid(g, 'layer')
+            if not layer or layer[1] != 'F.SilkS':
+                continue
+            stroke = S.kid(g, 'stroke')
+            width = float(S.kid(stroke, 'width')[1]) if stroke else 0.12
+            at = lambda k: (float(S.kid(g, k)[1]), -float(S.kid(g, k)[2]))      # noqa: E731,B023
+            if kind == 'fp_line':
+                pts = [at('start'), at('end')]
+            elif kind == 'fp_rect':
+                (x0, y0), (x1, y1) = at('start'), at('end')
+                pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+            elif kind == 'fp_poly':
+                pts = [(float(q[1]), -float(q[2])) for q in S.kids(S.kid(g, 'pts'), 'xy')]
+                pts.append(pts[0])
+            elif kind == 'fp_circle':
+                c, e = at('center'), at('end')
+                pts = ring2d(c[0], c[1], math.hypot(e[0] - c[0], e[1] - c[1]), 32)
+                pts.append(pts[0])
+            else:
+                pts = [at('start'), at('mid'), at('end')]
+            fill = S.kid(g, 'fill')
+            out.append((pts, width, bool(fill and fill[1] in ('solid', 'yes')) and kind != 'fp_line'))
+    return out
+
+
 # --------------------------------------------------------------------------
 # Bodies
 # --------------------------------------------------------------------------

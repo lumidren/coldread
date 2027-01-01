@@ -282,6 +282,7 @@ def claims(s):
 #   bottom edge   the sensor plugs, with the twelve cells in two rows above theirs
 # --------------------------------------------------------------------------
 W, H = 166.0, 124.0
+FIDUCIALS = ((W - 8.0, 20.0), (W - 20.0, 92.0), (5.0, 48.0))
 
 
 def swaps(d):
@@ -390,6 +391,8 @@ def layout():
         board.fallback[ref] = (64.0, 53.0)
     for ref in r['wb']:
         board.fallback[ref] = (124.0, 20.0)
+    for fx, fy in FIDUCIALS:
+        board.reserve(fx - 1.6, fy - 1.6, fx + 1.6, fy + 1.6)
     # names behind the terminals need their own room
     board.reserve(8.0, 9.8, W - 8.0, 16.0)
     board.reserve(8.0, H - 15.4, 20.6, H - 9.8)
@@ -427,5 +430,5 @@ def layout():
         (W / 2.0, 40.4, 'BENCH RESEARCH DESIGN. NEVER FOR ROAD USE.', 1.8, 0, 700, 'middle', 0.06),
         (W / 2.0, 30.0, 'github.com/lumidren/coldread', 2.2, 0, 600, 'middle', 0.05),
     ]
-    board.fiducials = [(W - 20.0, 84.0), (W - 8.0, 14.6), (W - 14.0, H - 24.0)]
+    board.fiducials = list(FIDUCIALS)
     return board

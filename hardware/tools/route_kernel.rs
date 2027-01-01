@@ -12,6 +12,10 @@ use std::slice::from_raw_parts as sl;
 const DIRS: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
 const TURN: [f64; 5] = [0.0, 0.6, 2.5, 6.0, 6.0];
 const DIAG: f64 = 1.41421356;
+/// Most layers that can carry tracks: top, bottom, and two inside.
+const MAX: usize = 4;
+/// What a step costs on each of them.
+const FLOOR: [f64; MAX] = [1.0, 1.3, 1.1, 1.1];
 
 #[repr(C)]
 pub struct Job {
@@ -31,10 +35,10 @@ pub struct Job {
     sx: f64,
     sy: f64,
     neck: f64,
-    own: [*const u16; 2],
-    keep: [*const u16; 2],
-    base_own: [*const u16; 2],
-    base_keep: [*const u16; 2],
+    own: [*const u16; MAX],
+    keep: [*const u16; MAX],
+    base_own: [*const u16; MAX],
+    base_keep: [*const u16; MAX],
     zone: *const u8,
     smd: *const u8,
     drill: *const u8,
@@ -42,6 +46,7 @@ pub struct Job {
     tree: *const u8,
     starts: *const i32,
     n_starts: i32,
+    layers: i32,
 }
 
 #[derive(PartialEq)]
@@ -62,10 +67,10 @@ impl PartialOrd for Open {
 struct Grid<'a> {
     j: &'a Job,
     n: usize,
-    own: [&'a [u16]; 2],
-    keep: [&'a [u16]; 2],
-    bown: [&'a [u16]; 2],
-    bkeep: [&'a [u16]; 2],
+    own: Vec<&'a [u16]>,
+    keep: Vec<&'a [u16]>,
+    bown: Vec<&'a [u16]>,
+    bkeep: Vec<&'a [u16]>,
     zone: &'a [u8],
     smd: &'a [u8],
     drill: &'a [u8],
@@ -117,40 +122,46 @@ impl Grid<'_> {
             return None;
         }
         let r = self.j.via_r;
-        Some(self.j.via_cost + 0.5 * (self.square(0, c, r)? + self.square(1, c, r)?))
+        let layers = self.own.len();
+        let mut toll = 0.0;
+        for layer in 0..layers {
+            toll += self.square(layer, c, r)?;
+        }
+        Some(self.j.via_cost + toll / layers as f64)
     }
 }
 
 /// Writes the path, start first, as cell + layer * N into `out`. Returns its length, 0 when there is none.
 ///
 /// # Safety
-/// Every pointer in `job` must be valid for the grid's size; `out` must hold 2 * w * h entries.
+/// Every pointer in `job` must be valid for the grid's size; `out` must hold layers * w * h entries.
 #[no_mangle]
 pub unsafe extern "C" fn search(job: *const Job, out: *mut i32) -> i32 {
     let j = &*job;
     let (w, h) = (j.w, j.h);
     let n = (w * h) as usize;
+    let layers = j.layers as usize;
     let g = Grid {
         j,
         n,
-        own: [sl(j.own[0], n), sl(j.own[1], n)],
-        keep: [sl(j.keep[0], n), sl(j.keep[1], n)],
-        bown: [sl(j.base_own[0], n), sl(j.base_own[1], n)],
-        bkeep: [sl(j.base_keep[0], n), sl(j.base_keep[1], n)],
+        own: (0..layers).map(|k| sl(j.own[k], n)).collect(),
+        keep: (0..layers).map(|k| sl(j.keep[k], n)).collect(),
+        bown: (0..layers).map(|k| sl(j.base_own[k], n)).collect(),
+        bkeep: (0..layers).map(|k| sl(j.base_keep[k], n)).collect(),
         zone: sl(j.zone, n),
         smd: sl(j.smd, n),
         drill: sl(j.drill, n),
-        hist: sl(j.hist, 2 * n),
+        hist: sl(j.hist, layers * n),
     };
-    let tree = sl(j.tree, 2 * n);
+    let tree = sl(j.tree, layers * n);
     let ahead = |c: usize| {
         let dx = ((c as i32 % w) as f64 - j.gx).abs();
         let dy = ((c as i32 / w) as f64 - j.gy).abs();
         j.weight * (dx + dy + (DIAG - 2.0) * dx.min(dy))
     };
-    let mut best = vec![1e18f64; 2 * n];
-    let mut came = vec![u32::MAX; 2 * n];
-    let mut dirs = vec![-1i8; 2 * n];
+    let mut best = vec![1e18f64; layers * n];
+    let mut came = vec![u32::MAX; layers * n];
+    let mut dirs = vec![-1i8; layers * n];
     let mut via = vec![f64::NAN; n]; // NaN: not asked yet, negative: no
     let mut open = BinaryHeap::new();
     for &s in sl(j.starts, j.n_starts as usize) {
@@ -207,7 +218,7 @@ pub unsafe extern "C" fn search(job: *const Job, out: *mut i32) -> i32 {
             }
             let step = if *dx != 0 && *dy != 0 { DIAG } else { 1.0 };
             let turn = if d < 0 { 0 } else { (nd as i8 - d).rem_euclid(8) as usize };
-            let ng = cost + step * (1.0 + 0.3 * layer as f64) + TURN[if turn > 4 { 8 - turn } else { turn }] + toll;
+            let ng = cost + step * (FLOOR[layer]) + TURN[if turn > 4 { 8 - turn } else { turn }] + toll;
             if ng < best[nn] - 1e-9 {
                 best[nn] = ng;
                 came[nn] = node as u32;
@@ -219,13 +230,15 @@ pub unsafe extern "C" fn search(job: *const Job, out: *mut i32) -> i32 {
             via[c] = g.via(c).unwrap_or(-1.0);
         }
         if via[c] >= 0.0 {
-            let on = (1 - layer) * n + c;
-            let ng = cost + via[c];
-            if ng < best[on] - 1e-9 {
-                best[on] = ng;
-                came[on] = node as u32;
-                dirs[on] = d;
-                open.push(Open(ng + ahead(c), ng, on as u32));
+            for other in (0..layers).filter(|k| *k != layer) {
+                let on = other * n + c;
+                let ng = cost + via[c];
+                if ng < best[on] - 1e-9 {
+                    best[on] = ng;
+                    came[on] = node as u32;
+                    dirs[on] = d;
+                    open.push(Open(ng + ahead(c), ng, on as u32));
+                }
             }
         }
     }

@@ -88,7 +88,7 @@ def footprint_node(board, xy, name, ref, value, x, y, rot, key, part=None, nets=
             net = part.nets.get(str(node[1])) if part is not None and node[1] != '' else None
             if part is not None and net == kit.NC and str(node[1]) in pin_names:      # the name KiCad gives a pin left open on purpose
                 label = pin_names[str(node[1])].replace('/', '{slash}')
-                net = 'unconnected-(%s%s-Pad%s)' % (ref, '-' + label if label not in ('~', '') else '', node[1])
+                net = 'unconnected-(%s%s-Pad%s)' % (ref, '-' + label if label not in ('~', '', node[1]) else '', node[1])
                 nets.setdefault(net, len(nets) + 1)
                 extra[net] = nets[net]
             if net and net != kit.NC and any(l.endswith('Cu') for l in S.kid(node, 'layers')[1:]):
@@ -117,7 +117,8 @@ def write_pcb(board, route, path):
     names = sorted(set(pad.net for pad in board.pads() if pad.net))
     nets = dict((name, i + 1) for i, name in enumerate(names))
     inner = ['In%d.Cu' % (i + 1) for i in range(len(board.plane_layers))]
-    stack = [LAYERS[0]] + [(4 + 2 * i, name, 'power', None) for i, name in enumerate(inner)] + LAYERS[1:]
+    sheets = ['F.Cu', 'B.Cu'] + [name for name, what in zip(inner, board.plane_layers) if what == 'SIG']
+    stack = [LAYERS[0]] + [(4 + 2 * i, name, 'signal' if board.plane_layers[i] == 'SIG' else 'power', None) for i, name in enumerate(inner)] + LAYERS[1:]
     top = ['kicad_pcb', ['version', '20241229'], ['generator', Q('coldread_tools')], ['generator_version', Q('9.0')],
            ['general', ['thickness', 1.6], ['legacy_teardrops', 'no']], ['paper', Q('A3')],
            ['title_block', ['title', Q(d.title)], ['date', Q(d.date)], ['rev', Q(d.revision)], ['company', Q(d.company)], ['comment', '1', Q(d.comment)]],
@@ -150,12 +151,12 @@ def write_pcb(board, route, path):
             top.append(['gr_line', ['start'] + xy(*a), ['end'] + xy(*b), ['stroke', ['width', n(width)], ['type', 'solid']], ['layer', Q('F.SilkS')], ['uuid', uid(board.name, 'legend', i, k)]])
     for i, (layer, pts, width, net) in enumerate(route.tracks):
         for k, (a, b) in enumerate(zip(pts, pts[1:])):
-            top.append(['segment', ['start'] + xy(*a), ['end'] + xy(*b), ['width', n(width)], ['layer', Q('F.Cu' if layer == 0 else 'B.Cu')], ['net', nets[net]], ['uuid', uid(board.name, 'seg', i, k)]])
+            top.append(['segment', ['start'] + xy(*a), ['end'] + xy(*b), ['width', n(width)], ['layer', Q(sheets[layer])], ['net', nets[net]], ['uuid', uid(board.name, 'seg', i, k)]])
     for i, (x, y, net) in enumerate(route.vias):
         top.append(['via', ['at'] + xy(x, y), ['size', 0.6], ['drill', 0.3], ['layers', Q('F.Cu'), Q('B.Cu')], ['net', nets[net]], ['uuid', uid(board.name, 'via', i)]])
     w, h = board.width, board.height
     rect = ['polygon', ['pts'] + [['xy'] + xy(*q) for q in ((0.3, 0.3), (w - 0.3, 0.3), (w - 0.3, h - 0.3), (0.3, h - 0.3))]]
-    for index, (net, layer) in enumerate([('GND', 'F.Cu'), ('GND', 'B.Cu')] + list(zip(board.plane_layers, inner))):
+    for index, (net, layer) in enumerate([('GND', 'F.Cu'), ('GND', 'B.Cu')] + [x for x in zip(board.plane_layers, inner) if x[0] != 'SIG']):
         solid = ['connect_pads', ['clearance', 0.3]] if layer.startswith('In') else ['connect_pads', 'yes', ['clearance', 0.4]]
         top.append(['zone', ['net', nets[net]], ['net_name', Q('/' + net)], ['layer', Q(layer)], ['uuid', uid(board.name, 'zone', index)], ['name', Q('%s %s' % (net, layer))],
                     ['hatch', 'edge', 0.5], solid, ['min_thickness', 0.2], ['filled_areas_thickness', 'no'],
@@ -173,7 +174,7 @@ def write_pcb(board, route, path):
 
 def is_big(p):
     """Parts large enough to carry their reference on the silkscreen. The rest have it on the assembly layer."""
-    if not p.outline or not p.part.footprint.split(':')[1].startswith(('TSSOP', 'SOIC', 'ST_Multi', 'L_', 'CP_')):
+    if not p.outline or not p.part.footprint.split(':')[1].startswith(('TSSOP', 'SOIC', 'L_', 'CP_')):
         return False
     x0, y0, x1, y1 = p.outline
     return (x1 - x0) * (y1 - y0) > 20

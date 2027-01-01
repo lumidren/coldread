@@ -46,9 +46,9 @@ class Job(ctypes.Structure):
                 ('via_r', ctypes.c_int32), ('wide', ctypes.c_int32), ('limit', ctypes.c_int32),
                 ('via_cost', ctypes.c_double), ('weight', ctypes.c_double), ('toll', ctypes.c_double), ('gx', ctypes.c_double), ('gy', ctypes.c_double),
                 ('sx', ctypes.c_double), ('sy', ctypes.c_double), ('neck', ctypes.c_double),
-                ('own', ctypes.c_void_p * 2), ('keep', ctypes.c_void_p * 2), ('base_own', ctypes.c_void_p * 2), ('base_keep', ctypes.c_void_p * 2),
+                ('own', ctypes.c_void_p * 4), ('keep', ctypes.c_void_p * 4), ('base_own', ctypes.c_void_p * 4), ('base_keep', ctypes.c_void_p * 4),
                 ('zone', ctypes.c_void_p), ('smd', ctypes.c_void_p), ('drill', ctypes.c_void_p), ('hist', ctypes.c_void_p), ('tree', ctypes.c_void_p),
-                ('starts', ctypes.c_void_p), ('n_starts', ctypes.c_int32)]
+                ('starts', ctypes.c_void_p), ('n_starts', ctypes.c_int32), ('layers', ctypes.c_int32)]
 
 
 def cells_of(n):
@@ -86,8 +86,9 @@ class Route(object):
         self.W = int(round(board.width / G)) + 1
         self.H = int(round(board.height / G)) + 1
         self.N = self.W * self.H
-        self.own = [cells_of(self.N), cells_of(self.N)]
-        self.keep = [cells_of(self.N), cells_of(self.N)]
+        self.sheets = tuple(range(board.sheets))            # layers that carry tracks: 0 top, 1 bottom, 2 and 3 inside
+        self.own = [cells_of(self.N) for _ in self.sheets]
+        self.keep = [cells_of(self.N) for _ in self.sheets]
         self.net_id, self.net_name = {}, {}
         # the isolated zone: cells inside it carry only isolated nets, cells outside only the others
         self.zone = bytearray(board.zone()[2])
@@ -102,9 +103,10 @@ class Route(object):
         self.pours = {}             # net -> {layer: rects}
         self.pour_mask = {}         # (net, layer) -> cell mask
         self.fanout_missed = []
+        self.also = []              # vias that a connection shares with another of its net
         self.journal = None         # what was marked since snapshot(), so that a net can be taken back
-        self.ripping = False
-        self.hist = array.array('f', bytes(8 * self.N))
+        self.links = {}
+        self.hist = array.array('f', bytes(4 * len(self.sheets) * self.N))
         self.smd = bytearray(self.N)    # cells of small surface pads: no via may sit in them
 
     # ---------------------------------------------------------- cells
@@ -192,7 +194,7 @@ class Route(object):
         out = []
         for dj in range(-r, r + 1):
             for di in range(-r, r + 1):
-                if di * di + dj * dj <= r * r + r and 0 <= i + di < W and 0 <= j + dj < self.H:
+                if di * di + dj * dj <= r * r + r + 1 and 0 <= i + di < W and 0 <= j + dj < self.H:
                     out.append((j + dj) * W + i + di)
         return out
 
@@ -208,23 +210,25 @@ class Route(object):
                 if x < edge or y < edge or x > b.width - edge or y > b.height - edge or not inside(b.outline, x, y) or \
                         dist_to_poly(b.outline, x, y) < edge:
                     c = self.idx(i, j)
-                    for layer in (0, 1):
+                    for layer in self.sheets:
                         self.own[layer][c] = BLOCK
                         self.keep[layer][c] = BLOCK
         for hx, hy, r in b.holes:
             cells = self.poly_cells(ring_poly(hx, hy, r + 1.5))
-            for layer in (0, 1):
+            for layer in self.sheets:
                 self.block(layer, cells)
+        for fx, fy in b.fiducials:              # nothing may show in the opening round a fiducial
+            self.block(0, self.poly_cells(ring_poly(fx, fy, 1.35)))
         for slot in b.slots:
             cells = self.poly_cells(slot, grow=0.45)
-            for layer in (0, 1):
+            for layer in self.sheets:
                 self.block(layer, cells)
         for x0, y0, x1, y1 in b.route_keepouts:
             cells = self.poly_cells([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-            for layer in (0, 1):
+            for layer in self.sheets:
                 self.block(layer, cells)
         for x0, y0, x1, y1 in b.keepouts_top:
-            x0, y0, x1, y1 = x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.05
+            x0, y0, x1, y1 = x0 - 0.15, y0 - 0.15, x1 + 0.15, y1 + 0.15
             self.block(0, self.poly_cells([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
         self.pad_cells = {}
         for pad in b.pads():
@@ -234,7 +238,7 @@ class Route(object):
             if not pad.th and len(cells) * G * G <= 12.0:
                 for c in cells:
                     self.smd[c] = 1
-            layers = (0, 1) if pad.th else (0,)
+            layers = self.sheets if pad.th else (0,)
             for layer in layers:
                 self.mark(layer, cells, n)
 
@@ -322,7 +326,7 @@ class Route(object):
                 if not (0 < i < self.W - 1 and 0 < j < self.H - 1):
                     continue
                 c = self.idx(i, j)
-                if self.on_smd(c) or holes[c] == 1 or not (self.ok_wide(n, 0, c, VIA_R) and self.ok_wide(n, 1, c, VIA_R)):
+                if self.on_smd(c) or holes[c] == 1 or not all(self.ok_wide(n, k, c, VIA_R) for k in self.sheets):
                     continue
                 path = self.straight(n, 0, ci, cj, i, j)
                 if path is not None:
@@ -376,10 +380,15 @@ class Route(object):
 
     def place_via(self, n, i, j, force=False):
         c = self.idx(i, j)
+        cells_at = self.disk(c, VIA_R)
         if any(v[2] == self.net_name[n] and abs(v[0] - i * G) < 1e-6 and abs(v[1] - j * G) < 1e-6 for v in self.vias):
+            if self.journal is not None:        # shared with another connection: this one must keep it if that one goes
+                self.also.append((i * G, j * G, self.net_name[n]))
+                for layer in self.sheets:
+                    self.mark(layer, cells_at, n)
             return
         cells = self.disk(c, VIA_R)
-        for layer in (0, 1):
+        for layer in self.sheets:
             self.mark(layer, cells, n)
         self.vias.append((i * G, j * G, self.net_name[n]))
 
@@ -392,6 +401,7 @@ class Route(object):
         list of (ref, pin, end): that pad is joined to the first (end 0) or last (end -1) point, which must lie
         on it. Each cell is checked against the clearance rules as it is laid; a clash is an error in the drawing."""
         self.pre = {}
+        self.pre_lines = {}         # net -> the centre lines drawn for it, each a set of cells
         self.escape = {}
         drawn = [(item, False) for item in getattr(self.board, 'preroutes', ())] + [(item, True) for item in getattr(self.board, 'escapes', ())]
         for item, is_escape in drawn:
@@ -420,7 +430,7 @@ class Route(object):
                 c = self.idx(i, j)
                 via = (k > 0 and path[k - 1][0] != layer) or (k + 1 < len(path) and path[k + 1][0] != layer)
                 cells = self.disk(c, VIA_R) if via else [c]
-                for lay in ((0, 1) if via else (layer,)):
+                for lay in (self.sheets if via else (layer,)):
                     for cc in cells:
                         if not self.ok(n, lay, cc):
                             raise ValueError('preroute of %s is not clear at (%.1f, %.1f) on layer %d: %s is there' % (
@@ -436,6 +446,7 @@ class Route(object):
                 self.escape.setdefault(id(pad), set()).update(layer * self.N + self.idx(i, j) for layer, i, j in path)
                 continue
             cells, done = self.pre.setdefault(net, (set(), []))
+            self.pre_lines.setdefault(net, []).append(set(layer * self.N + self.idx(i, j) for layer, i, j in path))
             for layer, i, j in path:
                 cells.add(layer * self.N + self.idx(i, j))
             for ref, pin, end in pads:
@@ -453,7 +464,6 @@ class Route(object):
         this router never takes a track back. The search for that pin may then start anywhere along its stub."""
         drawn = set(id(p) for cells, pads in self.pre.values() for p in pads) | set(self.escape)
         W = self.W
-        self.stubs = []
         for part in self.board.placed:
             if len(part.pads) < 5:
                 continue
@@ -488,39 +498,86 @@ class Route(object):
                 outside = [p for p in path if self.idx(p[1], p[2]) not in own_cells]
                 if len(outside) < 3:
                     continue
-                self.stubs.append((len(self.tracks), pad))
                 self.commit(n, None, path, 0)
                 self.stub(n, pad, path[0])
                 self.escape.setdefault(id(pad), set()).update(layer * self.N + self.idx(a, b) for layer, a, b in path)
 
     def trim(self):
-        """Shortens every escape to the last point that something else of its net touches, and drops the ones nothing used."""
-        used = {}
-        mine = set(k for k, _pad in self.stubs)
-        for k, (layer, pts, width, net) in enumerate(self.tracks):
-            if k in mine or layer:
-                continue
+        """Shortens every thin signal track to the last point that something else of its net shares, and drops what nothing uses:
+        escapes that were laid in case, and ends left behind by a connection that was taken back."""
+        pads = {}
+        for p in self.board.pads():
+            if p.net:
+                pads.setdefault(p.net, []).append(p)
+        vias = {}
+        for x, y, net in self.vias:
+            vias.setdefault(net, set()).add(self.cell(x, y))
+
+        def line(pts):
+            out = []
             for a, b in zip(pts, pts[1:]):
                 (i0, j0), (i1, j1) = self.cell(*a), self.cell(*b)
                 steps = max(abs(i1 - i0), abs(j1 - j0)) or 1
-                for q in range(steps + 1):
-                    used.setdefault(net, set()).add((i0 + (i1 - i0) * q // steps, j0 + (j1 - j0) * q // steps))
-        for x, y, net in self.vias:
-            used.setdefault(net, set()).add(self.cell(x, y))
-        drop = []
-        for k, pad in self.stubs:
-            layer, pts, width, net = self.tracks[k]
-            (i0, j0), (i1, j1) = self.cell(*pts[0]), self.cell(*pts[-1])
-            steps = max(abs(i1 - i0), abs(j1 - j0)) or 1
-            line = [(i0 + (i1 - i0) * q // steps, j0 + (j1 - j0) * q // steps) for q in range(steps + 1)]
-            own = set((c % self.W, c // self.W) for c in self.pad_cells[id(pad)])
-            last = max([q for q, c in enumerate(line) if c in used.get(net, ()) and c not in own] or [0])
-            if last:
-                self.tracks[k] = (layer, [pts[0], (line[last][0] * G, line[last][1] * G)], width, net)
-            else:
-                drop.append(k)
-        for k in sorted(drop, reverse=True):
-            del self.tracks[k]
+                out += [(i0 + (i1 - i0) * q // steps, j0 + (j1 - j0) * q // steps) for q in range(steps + 1)]
+            return [c for k, c in enumerate(out) if not k or c != out[k - 1]]
+        by_net = {}
+        for k, t in enumerate(self.tracks):
+            by_net.setdefault(t[3], []).append(k)
+        drop = set()
+        for net, some in by_net.items():
+            if net in self.planes or net in self.hv:
+                continue
+            on_pad = {0: set(), 1: set()}
+            for p in pads.get(net, ()):
+                for c in self.poly_cells(p.poly, grow=0.02):
+                    on_pad[0].add((c % self.W, c // self.W))
+                    if p.th:
+                        on_pad[1].add((c % self.W, c // self.W))
+            lines = dict((k, line(self.tracks[k][1])) for k in some)
+            changed = True
+            while changed:
+                changed = False
+                count = {}
+                for k, cells in lines.items():
+                    for c in set(cells):
+                        count[(self.tracks[k][0], c)] = count.get((self.tracks[k][0], c), 0) + 1
+                for k in list(lines):
+                    layer, pts, width, _net = self.tracks[k]
+                    if width > 0.3:
+                        continue
+                    cells = lines[k]
+                    held = [q for q, c in enumerate(cells) if count[(layer, c)] > 1 or c in vias.get(net, ()) or c in on_pad[0 if layer == 0 else 1]]
+                    if not held or (len(held) == 1 and len(cells) > 1) or held[0] == held[-1]:
+                        if len(cells) > 1:
+                            del lines[k]
+                            drop.add(k)
+                            changed = True
+                            break
+                        continue
+                    lo, hi = held[0], held[-1]
+                    if lo == 0 and hi == len(cells) - 1:
+                        continue
+                    lines[k] = cells[lo:hi + 1]
+                    grid = [(i * G, j * G) for i, j in lines[k]]
+                    first = [pts[0]] if lo == 0 else [grid[0]]
+                    last = [pts[-1]] if hi == len(cells) - 1 else [grid[-1]]
+                    inner = [q for q in pts[1:-1] if self.cell(*q) in set(lines[k][1:-1])]
+                    self.tracks[k] = (layer, first + inner + last, width, net)
+                    changed = True
+                    break
+        self.tracks = [t for k, t in enumerate(self.tracks) if k not in drop]
+        # a via that nothing uses on a second layer is only a hole
+        meets = {}
+        for layer, pts, _w, net in self.tracks:
+            for c in line(pts):
+                meets.setdefault((net, c), set()).add(layer)
+        for net, some in pads.items():
+            for p in some:
+                for c in self.poly_cells(p.poly, grow=0.02):
+                    meets.setdefault((net, (c % self.W, c // self.W)), set()).add(0)
+        before = len(self.vias)
+        self.vias = [v for v in self.vias if v[2] in self.planes or len(meets.get((v[2], self.cell(v[0], v[1])), ())) > 1]
+        return before - len(self.vias)
 
     # ---------------------------------------------------------- signals
     def route_all(self, first=(), only=None, skip=()):
@@ -554,7 +611,7 @@ class Route(object):
                 for c in self.pad_cells[id(p)]:
                     tree.add(c)
                     if p.th:
-                        tree.add(self.N + c)
+                        tree.update(k * self.N + c for k in self.sheets[1:])
             self.connections += len(tree_pads) - 1
             self.routed += len(tree_pads) - 1
             rest = [p for p in pads if p not in tree_pads]
@@ -564,7 +621,7 @@ class Route(object):
             for c in self.pad_cells[id(pads[0])]:
                 tree.add(c)
                 if pads[0].th:
-                    tree.add(self.N + c)
+                    tree.update(k * self.N + c for k in self.sheets[1:])
             rest = pads[1:]
         escape = getattr(self, 'escape', {})
         for p in tree_pads:
@@ -576,20 +633,16 @@ class Route(object):
             self.connections += 1
             target = min(tree_pads, key=lambda q: (pad.center[0] - q.center[0]) ** 2 + (pad.center[1] - q.center[1]) ** 2)
             out = escape.get(id(pad), ())
-            if self.ripping:
-                path, width_r = self.astar_through(n, pad, tree, target.center, out), r
-                if path is not None:
-                    self.rip(self.in_the_way(n, path), path, n)
-            else:
-                path, width_r = (self.astar(n, pad, tree, target.center, r, limit=120000, starts=out), r) if r else (self.astar(n, pad, tree, target.center, 0, starts=out), 0)
-                if path is None and r:
-                    path, width_r = self.astar(n, pad, tree, target.center, 0, starts=out), r      # commit() necks it down where the width is not clear
+            path, width_r = (self.astar(n, pad, tree, target.center, r, limit=120000, starts=out), r) if r else (self.astar(n, pad, tree, target.center, 0, starts=out), 0)
+            if path is None and r:
+                path, width_r = self.astar(n, pad, tree, target.center, 0, starts=out), r      # commit() necks it down where the width is not clear
             if path is None:
                 # left out of the tree: a later pad that reached it would only be joined to this one
                 self.failed.append((pad.ref, pad.pin, net))
                 if getattr(self, 'log', None):
                     self.log('    open: %s.%s %s' % (pad.ref, pad.pin, net))
                 continue
+            mark_at = self.begin()
             self.commit(n, None, path, width_r)
             # A path starts and ends on a grid cell inside a pad. On a fine-pitch pad that cell can sit
             # a few hundredths of a millimetre inside the copper, so each end gets a stub to the pad centre.
@@ -601,58 +654,107 @@ class Route(object):
                 if end_cell in self.pad_cells[id(q)] and (q.th or end_layer == 0):
                     self.stub(n, q, path[-1])
                     break
+            self.end(n, mark_at, path)
             for layer, i, j in path:
                 tree.add(layer * self.N + self.idx(i, j))
             for c in self.pad_cells[id(pad)]:
                 tree.add(c)
                 if pad.th:
-                    tree.add(self.N + c)
+                    tree.update(k * self.N + c for k in self.sheets[1:])
             tree.update(out)
             tree_pads.append(pad)
             self.routed += 1
 
     # ---------------------------------------------------------- taking tracks back
     def snapshot(self):
-        """Everything laid so far (pads, plane vias, hand-drawn tracks, escapes) is fixed; everything after it can be ripped."""
+        """Everything laid so far (pads, plane vias, hand-drawn tracks, escapes) is fixed; everything after it can be taken back,
+        one connection at a time."""
         self.base_own = [a[:] for a in self.own]
         self.base_keep = [a[:] for a in self.keep]
-        self.base_tracks, self.base_vias = len(self.tracks), len(self.vias)
+        self.base_tracks, self.base_vias = list(self.tracks), list(self.vias)
         self.journal = []
-        self.hist = array.array('f', bytes(8 * self.N))
-        self.ripped = []
+        self.hist = array.array('f', bytes(4 * len(self.sheets) * self.N))
+        self.links = {}                         # number -> (net, tracks, vias, marks, the cells of its centre line)
+        self.next_link = 0
+        self.over = {}                          # layer * N + cell -> numbers of the connections whose copper is there
 
-    def rip(self, ids, path=(), by=0):
-        """Takes back all that was laid for these nets since the snapshot and queues them to be routed again. The
-        cells they were in the way at get dearer, so that two nets do not push each other out for ever."""
-        if not ids:
+    def begin(self):
+        self.also = []
+        return len(self.tracks), len(self.vias), len(self.journal or ())
+
+    def end(self, n, at, path):
+        """What was laid since begin() is one connection: remember it as such."""
+        if self.journal is None:
             return
+        t, v, m = at
+        self.links[self.next_link] = (n, self.tracks[t:], self.vias[v:] + self.also, self.journal[m:], set(k * self.N + self.idx(i, j) for k, i, j in path))
+        for layer, cells, _n in self.journal[m:]:
+            off = layer * self.N
+            for c in cells:
+                self.over.setdefault(off + c, set()).add(self.next_link)
+        self.next_link += 1
+
+    def take_back(self, numbers, path=(), by=0):
+        """Removes connections. The cells they were in the way at get dearer, so that two nets do not push each other out for ever."""
         for layer, i, j in path:
             c = self.idx(i, j)
             if not self.ok(by, layer, c):
                 self.hist[layer * self.N + c] += HIST
-        names = set(self.net_name[k] for k in ids)
-        kept = [m for m in self.journal if m[2] not in ids]
-        self.own = [a[:] for a in self.base_own]
-        self.keep = [a[:] for a in self.base_keep]
-        lib, W = kernel(), self.W
-        at = [(self.own[i].buffer_info()[0], self.keep[i].buffer_info()[0]) for i in (0, 1)]
-        for layer, cells, n in kept:
-            lib.mark(at[layer][0], at[layer][1], W, self.H, cells.buffer_info()[0], len(cells), n,
-                     HV_CLEAR if self.net_name.get(n) in self.hv else CLEAR, BLOCK, SHARED)
-        self.journal = kept
-        self.tracks = self.tracks[:self.base_tracks] + [t for t in self.tracks[self.base_tracks:] if t[3] not in names]
-        self.vias = self.vias[:self.base_vias] + [v for v in self.vias[self.base_vias:] if v[2] not in names]
-        self.failed = [f for f in self.failed if f[2] not in names]
-        self.ripped += sorted(names - set(self.ripped))
+        nets, gone = set(), set()
+        W, N = self.W, self.N
+        for k in numbers:
+            n, _t, _v, marks, _p = self.links.pop(k)
+            nets.add(n)
+            for layer, cells, _n in marks:
+                off = layer * N
+                for c in cells:
+                    gone.add(off + c)
+                    here = self.over.get(off + c)
+                    if here:
+                        here.discard(k)
+                        if not here:
+                            del self.over[off + c]
+        if not gone:
+            return nets
+        # Only the cells round what was removed change: put them back to the fixed state, then mark again the connections that reach them.
+        ring = [dj * W + di for dj in range(-CLEAR, CLEAR + 1) for di in range(-CLEAR, CLEAR + 1)]
+        area = set(q + d for q in gone for d in ring)
+        for q in area:
+            layer, c = divmod(q, N)
+            self.own[layer][c] = self.base_own[layer][c]
+            self.keep[layer][c] = self.base_keep[layer][c]
+        again = set()
+        for q in set(q + d for q in area for d in ring):
+            again |= self.over.get(q, set())
+        lib = kernel()
+        at = [(self.own[i].buffer_info()[0], self.keep[i].buffer_info()[0]) for i in self.sheets]
+        for k in again:
+            n, _t, _v, marks, _p = self.links[k]
+            for layer, cells, _n in marks:
+                lib.mark(at[layer][0], at[layer][1], W, self.H, cells.buffer_info()[0], len(cells), n, CLEAR, BLOCK, SHARED)
+        self.gather()
+        return nets
+
+    def gather(self):
+        """The track and via lists, from the fixed part and the connections that are left."""
+        self.tracks, self.vias = list(self.base_tracks), list(self.base_vias)
+        seen = set(self.vias)
+        for k in sorted(self.links):
+            _n, tracks, vias, _m, _p = self.links[k]
+            self.tracks += tracks
+            for v in vias:
+                if v not in seen:
+                    seen.add(v)
+                    self.vias.append(v)
 
     def in_the_way(self, n, path):
-        """The nets whose tracks a path runs into, or comes too close to."""
+        """The connections of other nets that a path runs into, or comes too close to."""
         W, N = self.W, self.N
         hit = set()
         for k, (layer, i, j) in enumerate(path):
             c = self.idx(i, j)
             via = (k > 0 and path[k - 1][0] != layer) or (k + 1 < len(path) and path[k + 1][0] != layer)
-            for lay in ((0, 1) if via else (layer,)):
+            for lay in (self.sheets if via else (layer,)):
                 own = self.own[lay]
                 for cc in (self.disk(c, VIA_R) if via else (c,)):
                     if self.ok(n, lay, cc):
@@ -661,40 +763,108 @@ class Route(object):
                     for dj in range(-CLEAR, CLEAR + 1):
                         for di in range(-CLEAR, CLEAR + 1):
                             if 0 <= ci + di < W and 0 <= cj + dj < self.H:
-                                o = own[(cj + dj) * W + ci + di]
-                                if o and o != n and o < SHARED - 1 and self.base_own[lay][(cj + dj) * W + ci + di] != o:
-                                    hit.add(o)
-        return hit
+                                q = (cj + dj) * W + ci + di
+                                if own[q] and own[q] != n:
+                                    hit |= self.over.get(lay * N + q, set())
+        return set(k for k in hit if self.links[k][0] != n)
 
-    def astar_through(self, n, pad, tree, goal, starts=()):
-        """The path search of the ripping phase. Fixed copper is a wall; a track that can be taken back is only a toll."""
-        return self.search(n, pad, tree, goal, 0, 20000000, 1.2, starts, rip=True)
+    def islands(self, net, pads):
+        """The pieces the copper of a net is in now: a list of (pads, nodes), the largest first. Two things are joined only
+        where they share a cell of their centre lines, or where a centre line is on a pad: copper that merely comes near does not count."""
+        n, N = self.nid(net), self.N
+        things = []                             # (pad or None, cells)
+        for p in pads:
+            own = set(k * N + c for k in (self.sheets if p.th else (0,)) for c in self.pad_cells[id(p)])
+            things.append((p, own | set(self.escape.get(id(p), ()))))
+        things += [(None, cells) for cells in self.pre_lines.get(net, ())]
+        things += [(None, self.links[k][4]) for k in self.mine.get(n, ()) if k in self.links]
+        for x, y, other in self.vias:
+            if other == net:
+                c = self.idx(*self.cell(x, y))
+                things.append((None, set(k * N + c for k in self.sheets)))
+        parent = list(range(len(things)))
 
-    def rip_up(self, log=None, rounds=None):
-        """Finishes what route_all left open: each unfinished net is laid again, through other nets if it must, and
-        every net it pushed out is laid again after it, until none is left."""
-        import os
-        rounds = rounds or int(os.environ.get('COLDREAD_ROUNDS', 3000))
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+        first = {}
+        for k, (_p, cells) in enumerate(things):
+            for c in cells:
+                if c in first:
+                    a, b = find(first[c]), find(k)
+                    if a != b:
+                        parent[b] = a
+                else:
+                    first[c] = k
+        out = {}
+        for k, (p, cells) in enumerate(things):
+            some, nodes = out.setdefault(find(k), ([], set()))
+            if p is not None:
+                some.append(p)
+            nodes |= cells
+        out = [(some, sorted(nodes)) for some, nodes in out.values() if some]
+        out.sort(key=lambda x: (-len(x[0]), -len(x[1]), x[1][0]))
+        return out
+
+    def negotiate(self, log=None, rounds=None):
+        """Finishes what route_all left open. An open net is joined through other nets if it must; each connection it pushed
+        out is queued and mended the same way, until none is left. Only the connection in the way goes, not its whole net."""
+        import collections
+        rounds = rounds or int(os.environ.get('COLDREAD_ROUNDS', 12000))
         nets = {}
         for pad in self.board.pads():
             if pad.net and pad.net not in self.planes:
                 nets.setdefault(pad.net, []).append(pad)
-        self.ripping = True
-        for net in sorted(set(f[2] for f in self.failed)):
-            self.rip(set([self.nid(net)]))
-        count = 0
-        while self.ripped and count < rounds:
-            net = self.ripped.pop(0)
-            self.route_net(net, nets[net])
-            count += 1
-            if log and count % 200 == 0:
-                log('    rip-up: %d nets laid again, %d waiting' % (count, len(self.ripped)))
-        for net in self.ripped:             # out of rounds: say honestly what is open
-            self.failed += [(p.ref, p.pin, net) for p in nets[net][1:]]
-        self.ripping = False
+        nets = dict((k, v) for k, v in nets.items() if len(v) > 1)
+        self.mine = collections.defaultdict(set)
+        for k, link in self.links.items():
+            self.mine[link[0]].add(k)
+        queue = collections.deque(net for net in nets if len(self.islands(net, nets[net])) > 1)
+        waiting, count, stuck = set(queue), 0, set()
+        while queue and count < rounds:
+            net = queue.popleft()
+            waiting.discard(net)
+            n, r = self.nid(net), self.wide.get(net, 0)
+            while count < rounds:
+                parts = self.islands(net, nets[net])
+                if len(parts) < 2:
+                    break
+                count += 1
+                pads, nodes = parts[-1]
+                tree = set(q for _p, more in parts[:-1] for q in more)
+                here = pads[0]
+                goal = min((q for p_, _ in parts[:-1] for q in p_), key=lambda q: abs(q.center[0] - here.center[0]) + abs(q.center[1] - here.center[1])).center
+                path = self.search(n, here, tree, goal, 0, 20000000, 1.15, nodes, rip=True, only=True)
+                if path is None:
+                    stuck.add(net)
+                    break
+                pushed = self.take_back(self.in_the_way(n, path), path, n)
+                at = self.begin()
+                self.commit(n, None, path, r)
+                for node in (path[0], path[-1]):
+                    q = node[0] * self.N + self.idx(node[1], node[2])
+                    for p_ in nets[net]:
+                        if (p_.th or node[0] == 0) and q % self.N in self.pad_cells[id(p_)]:
+                            self.stub(n, p_, node)
+                            break
+                self.end(n, at, path)
+                self.mine[n].add(self.next_link - 1)
+                for k in pushed:
+                    other = self.net_name[k]
+                    if other not in waiting and other != net:
+                        waiting.add(other)
+                        queue.append(other)
+                if log and count % 250 == 0:
+                    log('    mending: %d connections laid, %d nets waiting' % (count, len(queue)))
+        self.gather()
+        self.failed = []
+        for net, pads in nets.items():
+            for some, _nodes in self.islands(net, pads)[1:]:
+                self.failed.append((some[0].ref, some[0].pin, net))
         if log:
-            log('    rip-up: %d nets laid again, %d connections open' % (count, len(self.failed)))
-        self.rounds = count
+            log('    mending: %d connections laid, %d open%s' % (count, len(self.failed), ', no way at all for ' + ', '.join(sorted(stuck)) if stuck else ''))
 
     def stub(self, n, pad, node):
         layer, i, j = node
@@ -706,27 +876,29 @@ class Route(object):
     def astar(self, n, pad, tree, goal, r, limit=400000, weight=1.3, starts=()):
         return self.search(n, pad, tree, goal, r, limit, weight, starts)
 
-    def search(self, n, pad, tree, goal, r, limit, weight, starts=(), rip=False):
+    def search(self, n, pad, tree, goal, r, limit, weight, starts=(), rip=False, only=False):
         """Weighted A* from a pad, or from its escape, to any cell of the tree. One state per cell and layer: the
         direction a cell was first reached from is remembered and turns are charged against it, which keeps
         tracks straight without multiplying the search by eight. The loop itself is in route_kernel.rs."""
         N = self.N
         lib = kernel()
         ptr = lambda a, kind=ctypes.c_uint8: (kind * len(a)).from_buffer(a)      # noqa: E731
-        mask = bytearray(2 * N)
+        mask = bytearray(len(self.sheets) * N)
         for node in tree:
             mask[node] = 1
-        nodes = sorted(set([layer * N + c for c in self.pad_cells[id(pad)] for layer in ((0, 1) if pad.th else (0,))]) | set(starts))
+        nodes = sorted(starts) if only else sorted(set([layer * N + c for c in self.pad_cells[id(pad)] for layer in (self.sheets if pad.th else (0,))]) | set(starts))
         first = (ctypes.c_int32 * len(nodes))(*nodes)
-        out = (ctypes.c_int32 * (2 * N))()
+        out = (ctypes.c_int32 * (len(self.sheets) * N))()
         base_own, base_keep = (self.base_own, self.base_keep) if rip else (self.own, self.keep)
         job = Job(w=self.W, h=self.H, net=n, side=self.isonet[n], rip=1 if rip else 0, via_r=VIA_R, wide=r, limit=limit,
                   via_cost=VIA_COST, weight=weight, toll=TOLL, gx=goal[0] / G, gy=goal[1] / G,
-                  sx=pad.center[0] / G, sy=pad.center[1] / G, neck=(1.6 / G) ** 2, n_starts=len(nodes))
+                  sx=pad.center[0] / G, sy=pad.center[1] / G, neck=(1.6 / G) ** 2, n_starts=len(nodes), layers=len(self.sheets))
         arrays = [ptr(a, ctypes.c_uint16) for a in (*self.own, *self.keep, *base_own, *base_keep)] + [ptr(a) for a in (self.zone, self.smd, self.drilled(n), mask)]
         address = [ctypes.addressof(a) for a in arrays]
-        job.own[:], job.keep[:], job.base_own[:], job.base_keep[:] = address[0:2], address[2:4], address[4:6], address[6:8]
-        job.zone, job.smd, job.drill, job.tree = address[8:12]
+        k = len(self.sheets)
+        for i in range(k):
+            job.own[i], job.keep[i], job.base_own[i], job.base_keep[i] = address[i], address[k + i], address[2 * k + i], address[3 * k + i]
+        job.zone, job.smd, job.drill, job.tree = address[4 * k:4 * k + 4]
         job.hist, job.starts = self.hist.buffer_info()[0], ctypes.addressof(first)
         length = lib.search(ctypes.byref(job), out)
         if not length:
@@ -831,98 +1003,6 @@ class Route(object):
             self.pours[net][layer] = rects(keepc, W, H)
             self.pour_mask[(net, layer)] = keepc
 
-    def ground_groups(self, net):
-        """The pieces a ground net is in, counting its pads, tracks, vias and both pours.
-        Returns (groups of pads, the node set of the largest piece)."""
-        n = self.nid(net)
-        W, N = self.W, self.N
-        parent = {}
-
-        def find(a):
-            root = a
-            while parent.get(root, root) != root:
-                root = parent[root]
-            while parent.get(a, a) != root:
-                parent[a], a = root, parent[a]
-            return root
-        cells = [None, None]
-        for layer in (0, 1):
-            own, mask = self.own[layer], self.pour_mask.get((net, layer)) or bytearray(N)
-            here = bytearray(N)
-            for c in range(N):
-                if own[c] == n or mask[c]:
-                    here[c] = 1
-            cells[layer] = here
-            off = layer * N
-            for c in range(N):
-                if not here[c]:
-                    continue
-                i = c % W
-                for k in (c + 1 if i < W - 1 else -1, c + W if c + W < N else -1):
-                    if k >= 0 and here[k]:
-                        ra, rb = find(off + c), find(off + k)
-                        if ra != rb:
-                            parent[ra] = rb
-                if own[c] == n:         # diagonal steps join track, via and pad copper only, never two pour cells
-                    for k in (c + W + 1 if i < W - 1 and c + W + 1 < N else -1, c + W - 1 if i > 0 and c + W - 1 < N else -1):
-                        if k >= 0 and own[k] == n:
-                            ra, rb = find(off + c), find(off + k)
-                            if ra != rb:
-                                parent[ra] = rb
-        for x, y, vnet in self.vias:
-            if vnet == net:
-                c = self.idx(*self.cell(x, y))
-                ra, rb = find(c), find(N + c)
-                if ra != rb:
-                    parent[ra] = rb
-        pads = [p for p in self.board.pads() if p.net == net]
-        for pad in pads:
-            if pad.th:
-                for c in self.pad_cells[id(pad)]:
-                    ra, rb = find(c), find(N + c)
-                    if ra != rb:
-                        parent[ra] = rb
-        groups = {}
-        for pad in pads:
-            groups.setdefault(find(self.pad_cells[id(pad)][0]), []).append(pad)
-        if not groups:
-            return [], set()
-        main = max(groups, key=lambda r: len(groups[r]))
-        tree = set()
-        for layer in (0, 1):
-            off = layer * N
-            here = cells[layer]
-            for c in range(N):
-                if here[c] and find(off + c) == main:
-                    tree.add(off + c)
-        return [g for r, g in groups.items() if r != main], tree
-
-    def stitch(self, net, log=None):
-        """Joins every ground pad the pours left on its own to the main ground copper with a track."""
-        for _round in range(40):
-            self.pour(net)
-            loose, tree = self.ground_groups(net)
-            if not loose:
-                return []
-            n = self.nid(net)
-            joined = 0
-            for group in loose:
-                done = False
-                for pad in sorted(group, key=lambda p: (not p.th, p.ref, p.pin)):
-                    path = self.astar(n, pad, tree, self.board_centre(tree, pad), 0, limit=400000)
-                    if path is not None:
-                        self.commit(n, None, path, 0)
-                        done = True
-                        break
-                joined += 1 if done else 0
-            if log:
-                log('    %s: %d loose ground group(s), %d joined' % (net, len(loose), joined))
-            if not joined:
-                break
-        self.pour(net)
-        loose, _tree = self.ground_groups(net)
-        return [(pad.ref, pad.pin, net) for group in loose for pad in group]
-
     def plane_tree(self, net):
         """Every outer-layer cell of a plane net that reaches its plane: vias, through-hole
         pads, and the pads and tracks that touch them."""
@@ -932,11 +1012,11 @@ class Route(object):
         for x, y, vnet in self.vias:
             if vnet == net:
                 c = self.idx(*self.cell(x, y))
-                seeds += [c, N + c]
+                seeds += [k * N + c for k in self.sheets]
         for pad in self.board.pads():
             if pad.net == net and pad.th:
                 for c in self.pad_cells[id(pad)]:
-                    seeds += [c, N + c]
+                    seeds += [k * N + c for k in self.sheets]
         tree, stack = set(seeds), list(seeds)
         while stack:
             node = stack.pop()
@@ -1087,8 +1167,8 @@ def placement_key(board):
     for pad in board.pads():
         digest.update(('%s|%s|%s|%s|%s|%s;' % (pad.ref, pad.pin, pad.net, pad.th, pad.drill,
                                               ','.join('%.3f:%.3f' % p for p in pad.poly))).encode())
-    digest.update(repr((board.outline, board.holes, board.slots, board.layers, board.planes, board.paint, sorted(board.net_domain.items()),
-                        board.keepouts_top, board.route_keepouts, sorted(board.wide.items()), sorted(board.hv), getattr(board, 'preroutes', []), getattr(board, 'escapes', []))).encode())
+    digest.update(repr((board.outline, board.holes, board.slots, board.plane_layers, board.planes, board.paint, sorted(board.net_domain.items()),
+                        board.keepouts_top, board.fiducials, board.route_keepouts, sorted(board.wide.items()), sorted(board.hv), getattr(board, 'preroutes', []), getattr(board, 'escapes', []))).encode())
     return digest.hexdigest()[:16]
 
 
@@ -1121,16 +1201,16 @@ def attempt(board, first=(), log=None):
         r.snapshot()
     r.route_all(first, skip=set(solid))
     if len(r.failed) > len(planes_open):
-        r.failed = [f for f in r.failed if f not in planes_open]
-        r.rip_up(log)
-        r.failed += planes_open
+        r.negotiate(log)
+        r.failed += [f for f in planes_open if f[2] in r.planes]
     count = {}
     for pad in board.pads():
         if pad.net and pad.net not in r.planes:
             count[pad.net] = count.get(pad.net, 0) + 1
     r.connections = r.plane_connections + sum(k - 1 for k in count.values())
     r.routed = r.connections - len(r.failed)
-    r.trim()
+    while r.trim():
+        pass
     r.pour('GND')
     return r
 

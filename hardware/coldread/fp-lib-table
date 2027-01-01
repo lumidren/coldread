@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "coldread")(type "KiCad")(uri "${KIPRJMOD}/../coldread.pretty")(options "")(descr "Footprints used, copied from the KiCad library"))
+)

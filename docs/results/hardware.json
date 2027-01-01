@@ -1,4 +1,35 @@
 {
+ "coldread": {
+  "claims": 12,
+  "claims_held": 12,
+  "connections": 1757,
+  "copper_errors": 0,
+  "height_mm": 168.0,
+  "kicad": {
+   "current": true,
+   "drc_errors": 0,
+   "drc_mismatches": 0,
+   "drc_unconnected": 0,
+   "drc_warnings": 1,
+   "erc_errors": 0,
+   "erc_warnings": 0,
+   "kicad": "9.0.8"
+  },
+  "layers": 8,
+  "lines": 74,
+  "nets": 484,
+  "open": 0,
+  "parts": 617,
+  "pins": 2300,
+  "placed_smd": 587,
+  "problems": 0,
+  "routed": 1757,
+  "smallest_clearance_mm": 0.2,
+  "smallest_high_voltage_mm": 1.0,
+  "track_m": 26.25,
+  "vias": 2423,
+  "width_mm": 214.0
+ },
  "command": "python3 hardware/tools/build.py",
  "double": {
   "claims": 6,
@@ -27,14 +58,14 @@
   "routed": 774,
   "smallest_clearance_mm": 0.2,
   "smallest_high_voltage_mm": 1.0,
-  "track_m": 7.43,
-  "vias": 837,
+  "track_m": 8.01,
+  "vias": 880,
   "width_mm": 166.0
  },
  "parts_status": {
-  "UNCONFIRMED": 1,
-  "confirmed": 1,
-  "generic": 7,
-  "library": 16
+  "UNCONFIRMED": 6,
+  "confirmed": 2,
+  "generic": 9,
+  "library": 30
  }
 }

@@ -1,18 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Path-traced renders of the COLDREAD boards.
+"""Path-traced renders of the two boards.
 
-    python hardware/tools/render3d.py            every figure, final quality
-    python hardware/tools/render3d.py --draft    quick look, half size, low sample count
-    python hardware/tools/render3d.py hero       only the figures whose name contains "hero"
+    python3 hardware/tools/render3d.py                 every figure, final quality
+    python3 hardware/tools/render3d.py --draft         quick look, half size, few samples
+    python3 hardware/tools/render3d.py coldread-hero   only the figures whose name contains that
 
-What is drawn is the layout itself: the parts and pads of packages.py placed by
-boards.py and the copper of the stored route. This file turns that into a scene
-(triangles with smoothed normals and a material each; the copper, solder mask
-and legend as one texture; the printing on the parts as another), hands it to
-raytrace.mjs, and puts the labels on the result.
+What is drawn is the layout itself: the placed parts, the pads, the copper of the stored route and the legend of the
+footprints. This file turns that into a scene (triangles with a material each, the board surface as a texture, the
+printing on the parts as another) and hands it to raytrace.mjs and raytrace.rs.
 
-Needs Node 22 or newer and Chrome. These are renders, not photographs, and
-every picture says so in its corner.
+Needs Node, rustc and Chrome or Chromium. These are renders, not photographs, and every picture says so.
 """
 import array
 import json
@@ -25,14 +22,15 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import packages  # noqa: E402
 import pcb_model as M  # noqa: E402
 import pcb_route as R  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'docs', 'img')
-CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+CHROME = [c for c in (os.environ.get('CHROME', ''), 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome') if c and os.path.exists(c)][0]
 WORK = os.environ.get('COLDREAD_BUILD_DIR') or os.path.join(tempfile.gettempdir(), 'coldread-render')
-SCALE = 40                      # texture pixels per millimetre
+SCALE = 28                      # texture pixels per millimetre; close-ups use more
 FR4 = '#8c8358'
 MONO = "'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace"
 SANS = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
@@ -130,6 +128,9 @@ def add_obj(out, o, offset, board_index, decal=True):
 
 
 def add_board(out, board, offset, board_index):
+    if getattr(board, 'bare', False):           # parts only, floating
+        return
+    thick = getattr(board, 'thick', 1.6)
     slab = M.Obj()
     top = [(x, y, 0.0) for x, y in board.outline]
     slab.face(top, '#0b0b0c', 'mask', False)
@@ -138,7 +139,7 @@ def add_board(out, board, offset, board_index):
     for i in range(start, len(out), 25):
         out[i + 21], out[i + 23] = 2.0, 0.0                    # the textured top
     under = M.Obj()
-    under.face([(x, y, -1.6) for x, y in board.outline], '#0b0b0c', 'mask', False)
+    under.face([(x, y, -thick) for x, y in board.outline], '#0b0b0c', 'mask', False)
     start = len(out)
     add_obj(out, under, offset, board_index)
     for i in range(start, len(out), 25):
@@ -147,20 +148,20 @@ def add_board(out, board, offset, board_index):
     n = len(board.outline)
     for i in range(n):
         p, q = board.outline[i], board.outline[(i + 1) % n]
-        edge.face([(p[0], p[1], -1.6), (q[0], q[1], -1.6), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
+        edge.face([(p[0], p[1], -thick), (q[0], q[1], -thick), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
     add_obj(out, edge, offset, board_index)
     for hx, hy, r in board.holes:                              # plated barrels
         wall = M.Obj()
         ring = M.ring2d(hx, hy, r, 32)
         for i in range(32):
             p, q = ring[i], ring[(i + 1) % 32]
-            wall.face([(p[0], p[1], -1.6), (q[0], q[1], -1.6), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
+            wall.face([(p[0], p[1], -thick), (q[0], q[1], -thick), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
         add_obj(out, wall, offset, board_index)
     for slot in board.slots:
         wall = M.Obj()
         for i in range(len(slot)):
             p, q = slot[i], slot[(i + 1) % len(slot)]
-            wall.face([(p[0], p[1], -1.6), (q[0], q[1], -1.6), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
+            wall.face([(p[0], p[1], -thick), (q[0], q[1], -thick), (q[0], q[1], 0.0), (p[0], p[1], 0.0)], FR4, 'fr4', False)
         add_obj(out, wall, offset, board_index)
 
 
@@ -189,26 +190,12 @@ def board_map(board, route):
         for layer, pts, width, net in route.tracks if layer == 0))
     o.append('<g fill="#0f0">%s</g>' % ''.join('<circle cx="%.3f" cy="%.3f" r="0.33"/>' % (x, f(y)) for x, y, net in route.vias))
     o.append('<g fill="#000">%s</g>' % ''.join('<circle cx="%.3f" cy="%.3f" r="0.09"/>' % (x, f(y)) for x, y, net in route.vias))
-    silk, text = [], []
+    silk, solid = [], []
     for p in board.placed:
-        if p.ref.startswith('TP'):
-            text.append('<text x="%.2f" y="%.2f" font-size="0.62" text-anchor="middle">%s</text>' % (p.cx, f(p.cy) + 1.75, esc(p.part.value)))
-            continue
-        if not p.outline:
-            continue
-        x0, y0, x1, y1 = p.outline
-        big = (x1 - x0) * (y1 - y0) > 20
-        if big:
-            silk.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/>' % (x0, f(y1), x1 - x0, y1 - y0))
-        else:
-            # small parts: corner ticks, so the legend never runs across a pad
-            for cx_, cy_, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
-                silk.append('<path d="M%.2f %.2fh%.2fM%.2f %.2fv%.2f"/>' % (cx_, f(cy_), 0.5 * sx, cx_, f(cy_), -0.5 * sy))
-        text.append('<text x="%.2f" y="%.2f" font-size="%.2f">%s</text>' % (x0, f(y1) - 0.28, 0.95 if big else 0.58, p.ref))
-        if p.pin1:
-            text.append('<circle cx="%.2f" cy="%.2f" r="0.22"/>' % (p.pin1[0], f(p.pin1[1])))
-    o.append('<g fill="none" stroke="#00f" stroke-width="0.13">%s</g>' % ''.join(silk))
-    o.append('<g fill="#00f" font-family="%s" font-weight="700">%s</g>' % (MONO, ''.join(text)))
+        for pts, width, filled in packages.silk(p.part.footprint.split(':')[1]):
+            at = [M.rot_point(x, y, p.rot) for x, y in pts]
+            (solid if filled else silk).append('<polyline points="%s" stroke-width="%.2f"/>' % (' '.join('%.3f,%.3f' % (p.cx + x, f(p.cy + y)) for x, y in at), width))
+    o.append('<g fill="none" stroke="#00f" stroke-linecap="round">%s</g><g fill="#00f" stroke="#00f">%s</g>' % (''.join(silk), ''.join(solid)))
     for x, y, value, size, rot, weight, anchor, spacing in board.silk_texts:
         o.append('<text transform="translate(%.2f %.2f) rotate(%d)" font-family="%s" font-size="%.2f" font-weight="%d" fill="#00f" text-anchor="%s" '
                  'letter-spacing="%.2f" dominant-baseline="central">%s</text>' % (x, f(y), -rot, SANS if size > 3 else MONO, size, weight, anchor, spacing, esc(value)))
@@ -241,18 +228,8 @@ class Back(object):
         self.holes = [(W - x, y, r) for x, y, r in board.holes]
         self.slots, self.placed, self.anchors = [], [], {}
         self.extra_objs = []
-        # a pin strip fitted from the underside shows its plastic body and its pins on this side
-        strips = set()
-        for p in board.placed:
-            if p.part.footprint.endswith('PinHeader_1x20'):
-                xs = [W - pad.center[0] for pad in p.pads]
-                ys = [pad.center[1] for pad in p.pads]
-                self.extra_objs.append(M.bevel((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, max(xs) - min(xs) + 2.54, max(ys) - min(ys) + 2.54, 0.0, 2.54, 0.2, '#16171a', top='#1e2024'))
-                for pad in p.pads:
-                    strips.add(id(pad))
-                    self.extra_objs.append(M.cbox(W - pad.center[0], pad.center[1], 0.64, 0.64, 2.54, 2.54 + 5.84, M.GOLD, mat='metal', top='#f0d27a'))
         for pad in board.pads():
-            if not pad.th or id(pad) in strips or pad.pin.startswith('NP'):
+            if not pad.th or pad.pin.startswith('NP'):
                 continue
             x, y = W - pad.center[0], pad.center[1]
             xs = [p[0] for p in pad.poly]
@@ -292,6 +269,64 @@ class Back(object):
             o.append('<circle cx="%.2f" cy="%.2f" r="%.2f" fill="#000"/><circle cx="%.2f" cy="%.2f" r="%.2f" fill="#fff"/>' % (m(hx), f(hy), r + 1.9, m(hx), f(hy), r))
         o.append('</svg>')
         return '\n'.join(o)
+
+
+class Sheet(object):
+    """One copper layer of a board on its own thin sheet, for the exploded view."""
+
+    def __init__(self, board, route, which):
+        self.front, self.route, self.which = board, route, which
+        self.name = '%s-sheet-%s' % (board.name, which)
+        self.width, self.height, self.outline, self.holes, self.slots = board.width, board.height, board.outline, board.holes, []
+        self.placed, self.extra_objs, self.anchors, self.thick = [], [], {}, 0.5
+
+    def map(self):
+        b, route = self.front, self.route
+        W, H = b.width, b.height
+        f = lambda y: H - y  # noqa: E731
+        o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" width="%d" height="%d">' % (W, H, W * SCALE, H * SCALE), '<rect width="%g" height="%g" fill="#000"/>' % (W, H)]
+        if self.which == 'bottom':
+            o.append('<g fill="none" stroke="#f00" stroke-linecap="round" stroke-linejoin="round">%s</g>' % ''.join(
+                '<polyline points="%s" stroke-width="%.2f"/>' % (' '.join('%.3f,%.3f' % (x, f(y)) for x, y in pts), width) for layer, pts, width, net in route.tracks if layer == 1))
+            o.append('<g fill="#f00">%s</g>' % ''.join('<circle cx="%.3f" cy="%.3f" r="0.3"/>' % (x, f(y)) for x, y, net in route.vias))
+            o.append('<g fill="#f00">%s</g>' % ''.join('<polygon points="%s"/>' % ' '.join('%.3f,%.3f' % (x, f(y)) for x, y in p.poly) for p in b.pads() if p.th))
+        else:
+            net = self.which.split(':')[1]
+            o.append('<rect x="0.5" y="0.5" width="%g" height="%g" rx="2" fill="#f00"/>' % (W - 1, H - 1))
+            gaps = ['<circle cx="%.3f" cy="%.3f" r="0.55"/>' % (x, f(y)) for x, y, other in route.vias if other != net]
+            for p in b.pads():
+                if p.th and p.net != net:
+                    xs = [q[0] for q in p.poly]
+                    gaps.append('<circle cx="%.3f" cy="%.3f" r="%.3f"/>' % (p.center[0], f(p.center[1]), (max(xs) - min(xs)) / 2.0 + (1.0 if p.net in b.hv else 0.25)))
+            o.append('<g fill="#000">%s</g>' % ''.join(gaps))
+        for hx, hy, r in b.holes:
+            o.append('<circle cx="%.2f" cy="%.2f" r="%.2f" fill="#000"/><circle cx="%.2f" cy="%.2f" r="%.2f" fill="#fff"/>' % (hx, f(hy), r + 0.5, hx, f(hy), r))
+        o.append('</svg>')
+        return '\n'.join(o)
+
+
+class Parts(object):
+    """Only the parts, lifted off their board."""
+
+    def __init__(self, board):
+        self.name, self.width, self.height, self.outline, self.holes, self.slots = board.name + '-parts', board.width, board.height, board.outline, [], []
+        self.placed, self.extra_objs, self.anchors, self.bare = board.placed, board.extra_objs, {}, True
+
+    def map(self):
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" width="%d" height="%d"><rect width="1" height="1" fill="#000"/></svg>' % (self.width * SCALE, self.height * SCALE)
+
+
+class Bare(object):
+    """A board without its parts."""
+
+    def __init__(self, board, route):
+        self.front, self.route = board, route
+        for k in ('width', 'height', 'outline', 'holes', 'slots'):
+            setattr(self, k, getattr(board, k))
+        self.name, self.placed, self.extra_objs, self.anchors, self.thick = board.name + '-bare', [], [], {}, 0.5
+
+    def map(self):
+        return board_map(self.front, self.route)
 
 
 # --------------------------------------------------------------------------
@@ -348,7 +383,7 @@ def chrome_png(svg_text, name, width, height, transparent=False):
     png = os.path.join(WORK, name + '.png')
     with open(svg, 'w', encoding='utf-8', newline='\n') as handle:
         handle.write(svg_text)
-    args = [CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+    args = [CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
             '--user-data-dir=' + os.path.join(WORK, 'chrome'), '--window-size=%d,%d' % (width, height), '--screenshot=' + png]
     if transparent:
         args.append('--default-background-color=00000000')
@@ -405,9 +440,9 @@ STUDIO = {'ambient': {'top': [0.11, 0.115, 0.13], 'horizon': [0.03, 0.031, 0.036
 class Entry(object):
     """One board in a scene: a front on its carrier, or a back lying on the table."""
 
-    def __init__(self, board, route, offset, back=False, carrier_=True):
-        self.board, self.route, self.offset, self.back, self.carrier = board, route, offset, back, carrier_ and not back
-        self.view = Back(board, route) if back else board
+    def __init__(self, board, route, offset, back=False, carrier_=True, view=None):
+        self.board, self.route, self.offset, self.back, self.carrier = board, route, offset, back or view is not None, carrier_ and not back and view is None
+        self.view = view or (Back(board, route) if back else board)
 
 
 def make_scene(name, entries, camera, width, height, spp, floor_z, extra=(), exposure=0.42):
@@ -415,7 +450,7 @@ def make_scene(name, entries, camera, width, height, spp, floor_z, extra=(), exp
     boards, textures, glows = [], [], []
     for index, e in enumerate(entries):
         view = e.view
-        key = view.name
+        key = '%s-%d' % (view.name, SCALE)
         w, h = int(view.width * SCALE), int(view.height * SCALE)
         maps = []
         sources = (('map', view.map() if e.back else board_map(e.board, e.route), False),
@@ -508,24 +543,6 @@ def compose(name, png, width, height, tag='', callouts=(), quality=88):
     return out
 
 
-def callouts_for(board):
-    """(ref, heading, line) for the BASE board, resolved through the roles the design names."""
-    r = board.design.roles
-    return [
-        (r['port_l'], 'The port: 28 pins, any two', 'An adapter plugs in here. Every pin sits behind 100 ohm'),
-        (r['muxes'][('LO', 0)], 'Switch matrix', 'A column per bus, a row per seven pins: twelve multiplexers'),
-        (r['ref'], '4.096 V reference', 'Also the only supply of the source and the current amplifier'),
-        (r['force'], 'Source', 'Reaches the chip through 10 k: 205 uA at the very most'),
-        (r['tia'], 'Current amplifier', '205 uA or 2 uA full scale, read by a 24-bit converter'),
-        (r['cal'], 'Self-calibration', 'A short, 10 k to 1 M at 0.1 %, a reference diode'),
-        (r['temp'], 'Temperature sensor', 'Junctions move 2 mV per degree; the fingerprint is corrected'),
-        (r['slide'], 'SAFE / POWERED', 'No part is powered unless this is set by hand'),
-        (r['leds'][1], 'Verdict light', 'Green, red or amber. Off while it measures'),
-        (r['button'], 'TEST', 'One press, one answer'),
-        (r['pico'], 'Raspberry Pi Pico 2', 'USB-C above it, wired to its USB test points'),
-    ]
-
-
 def anchors(board, names, camera, width, height, offset):
     out = []
     for ref, head, sub in names:
@@ -540,39 +557,12 @@ def anchors(board, names, camera, width, height, offset):
     return out
 
 
-def done(name):
-    """A real image now exists at this path: take it off the placeholder list."""
-    path = os.path.join(OUT, 'PLACEHOLDERS.txt')
-    if not os.path.exists(path):
-        return
-    names = [line.strip() for line in open(path, encoding='utf-8') if line.strip() and line.strip() != name + '.jpg']
-    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
-        handle.write('\n'.join(names) + ('\n' if names else ''))
-
-
 # --------------------------------------------------------------------------
 # The figures
 # --------------------------------------------------------------------------
-MATED = 11.05 + 1.6                  # top of a plugged-in adapter above the top of BASE: mated strip height plus the board
-
-
-def with_chip(board):
-    """Put a 14-pin DIP in the zero-force socket of the DIP adapter, for the pictures. It is set dressing:
-    the chip is not a part of the board and is in no netlist, BOM or footprint."""
-    import packages
-    socket = [p for p in board.placed if p.part.footprint.endswith('ZIF_DIP28_Aries')][0]
-    lift = socket.top - 2.2 - 0.3            # the body rests on the socket's face, under the cam housing's level
-    f = lambda p: (socket.cx + p[0], socket.cy + p[1], p[2] + lift)      # noqa: E731
-    board.extra_objs = [o.transform(f, 0) for o in packages.dip_chip(14, 'SIM-HC00', '2648')]
-    return board
-
-
-def close_up(target, distance=100.0, azimuth=262.0, elevation=58.0, fov=17, aperture=0.9):
-    return {'target': target, 'pos': orbit(target, azimuth, elevation, distance), 'fov': fov, 'aperture': aperture}
-
-
 def main():
-    import boards as B
+    global SCALE
+    import layouts
     os.makedirs(WORK, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     draft = '--draft' in sys.argv
@@ -581,82 +571,48 @@ def main():
 
     def get(name):
         if name not in built:
-            if name == 'dip-chip':
-                board = with_chip(B.build('dip'))
-                board.name = 'dip-chip'
-            else:
-                board = B.build(name)
-            built[name] = (board, R.load(B.build(name.split('-')[0])) if name == 'dip-chip' else R.load(board))
+            board = layouts.build(name)
+            built[name] = (board, R.load(board))
         return built[name]
     k = 0.5 if draft else 1.0
     W, H = int(1920 * k), int(1080 * k)
-    spp = int(os.environ.get('COLDREAD_DRAFT_SPP', 40)) if draft else int(os.environ.get('COLDREAD_SPP', 140))
-    figures = []
+    spp = int(os.environ.get('COLDREAD_SPP', 36 if draft else 150))
+    made = []
 
-    def figure(name, entries, camera, floor_z, callouts=None, tag='', samples=None, exposure=0.8):
+    def figure(name, entries, target, view, tag, scale=28, floor=FLOOR, exposure=0.8, samples=1.0):
+        global SCALE
         if only and not any(o in name for o in only):
             return
-        scene = make_scene(name, entries(), camera, W, H, samples or spp, floor_z, (), exposure)
-        png = trace(scene, name)
-        marks = callouts(camera, W, H) if callouts else ()
-        target = name + ('-draft' if draft else '')
-        compose(target, png, W, H, tag, marks)
-        if not draft:
-            done(name)
-        figures.append(name)
+        SCALE = scale
+        azimuth, elevation, distance, fov, aperture = view
+        cam = {'target': target, 'pos': orbit(target, azimuth, elevation, distance), 'fov': fov, 'aperture': aperture}
+        png = trace(make_scene(name, entries(), cam, W, H, int(spp * samples), floor, (), exposure), name)
+        compose(name + ('-draft' if draft else ''), png, W, H, tag)
+        made.append(name)
+    for name, title, focus in (('double', 'DOUBLE', (95.0, 92.0)), ('coldread', 'COLDREAD', (62.0, 128.0))):
+        if not os.path.exists(os.path.join(os.path.dirname(HERE), 'layout', name + '.route.json')) or (only and not any(o.startswith(name) or o in name + '-' for o in only)):
+            continue
+        bw, bh = get(name)[0].width, get(name)[0].height
+        big = max(bw, bh * 1.55)
+        here = lambda n=name: get(n)      # noqa: E731
+        front = lambda n=name: [Entry(get(n)[0], get(n)[1], (0.0, 0.0, 0.0))]      # noqa: E731
+        figure(name + '-hero', front, [bw / 2.0, bh * 0.47, 3.0], (238, 38, big * 2.15, 24, 1.6), title + '   REV A')
+        figure(name + '-front', front, [bw / 2.0, bh * 0.49, 0.0], (269.9, 84, big * 2.28, 24, 0.0), title + '   REV A   FRONT')
+        figure(name + '-back', lambda n=name: [Entry(get(n)[0], get(n)[1], (0.0, 0.0, 0.0), back=True)], [bw / 2.0, bh / 2.0, 0.0], (262, 66, big * 2.3, 23, 0.4), title + '   REV A   BACK', floor=-1.6)
+        figure(name + '-close', front, [focus[0], focus[1], 3.0], (246, 34, 120.0, 24, 1.3), title + '   REV A', scale=44, exposure=0.75)
 
-    bw, bh = B.SIZE['base']
-    aw, ah = B.SIZE['dip']
-    port = (B.PORT_X[0] - B.AX[0], B.PORT_Y - B.AY)              # where an adapter's corner sits when it is plugged in
-    base = lambda: Entry(get('base')[0], get('base')[1], (0.0, 0.0, 0.0))      # noqa: E731
-
-    # 1. the family: BASE with the DIP adapter plugged in and a chip in its socket, the other two adapters in front
-    def family():
-        return [base(),
-                Entry(get('dip-chip')[0], get('dip-chip')[1], (port[0], port[1], MATED)),
-                Entry(get('soic')[0], get('soic')[1], (4.0, -84.0, 0.0)),
-                Entry(get('tri')[0], get('tri')[1], (92.0, -84.0, 0.0))]
-    target = [84.0, 0.0, 2.0]
-    cam = {'target': target, 'pos': orbit(target, 285, 40, 430), 'fov': 22.0, 'aperture': 1.6}
-    figure('hero', family, cam, FLOOR, tag='COLDREAD   BASE AND ITS THREE ADAPTERS')
-
-    # 2. BASE alone, front
-    target = [bw / 2.0, bh * 0.44, 3.0]
-    cam = {'target': target, 'pos': orbit(target, 254, 52, 330), 'fov': 21.5, 'aperture': 1.5}
-    figure('base-front', lambda: [base()], cam, FLOOR, tag='COLDREAD BASE   REV A')
-
-    # 3. BASE, back, bare board turned over on the floor
-    target = [bw / 2.0, bh / 2.0, 0.0]
-    cam = {'target': target, 'pos': orbit(target, 262, 62, 350), 'fov': 21, 'aperture': 0.6}
-    figure('base-back', lambda: [Entry(get('base')[0], get('base')[1], (0.0, 0.0, 0.0), back=True)], cam, -1.6, tag='COLDREAD BASE   REV A   BACK')
-
-    # 4. numbered callouts: nearly straight down, the board on the left, the list on the right
-    target = [bw / 2.0 + 62.0, bh * 0.47, 0.0]
-    cam = {'target': target, 'pos': orbit(target, 268, 74, 500), 'fov': 19.5, 'aperture': 0.0}
-    figure('base-callouts', lambda: [base()], cam, FLOOR, tag='COLDREAD BASE   REV A',
-           callouts=lambda c, wd, ht: anchors(get('base')[0], callouts_for(get('base')[0]), c, wd, ht, (0.0, 0.0, 0.0)))
-
-    # 5. the socket, close: the DIP adapter plugged into BASE with a chip between the contacts
-    def socket():
-        return [base(), Entry(get('dip-chip')[0], get('dip-chip')[1], (port[0], port[1], MATED))]
-    target = [port[0] + aw / 2.0 - 2.0, port[1] + 36.0, MATED + 10.0]
-    figure('socket-macro', socket, close_up(target, distance=150.0, azimuth=318.0, elevation=36.0, fov=20, aperture=1.4), FLOOR, exposure=0.62,
-           tag='COLDREAD DIP ADAPTER ON BASE   A SIMULATED PART NUMBER IN THE ZERO-FORCE SOCKET')
-
-    # 6. the three adapters, front, standing on their pins
-    def three(back=False):
-        names = ('tri', 'soic', 'dip') if back else ('dip', 'soic', 'tri')
-        return [Entry(get(n)[0], get(n)[1], (i * (aw + 12.0), 0.0, 0.0), back=back) for i, n in enumerate(names)]
-    span = 3 * aw + 24.0
-    target = [span / 2.0, ah * 0.42, 6.0]
-    cam = {'target': target, 'pos': orbit(target, 256, 44, 330), 'fov': 24, 'aperture': 1.4}
-    figure('adapters', three, cam, FLOOR, tag='COLDREAD ADAPTERS   DIP   SOIC   3-PIN')
-
-    # 7. their backs
-    target = [span / 2.0, ah / 2.0, 0.0]
-    cam = {'target': target, 'pos': orbit(target, 262, 62, 350), 'fov': 21, 'aperture': 0.6}
-    figure('adapters-back', lambda: three(True), cam, -1.6, tag='COLDREAD ADAPTERS   BACK')
-    print('rendered: %s' % (', '.join(figures) or 'nothing'))
+        def exploded(n=name):
+            board, route = get(n)
+            gap = bw * 0.13
+            out = [Entry(board, route, (0.0, 0.0, gap * 1.25), view=Parts(board)), Entry(board, route, (0.0, 0.0, 0.0), view=Bare(board, route))]
+            for i, net in enumerate(board.plane_layers):
+                out.append(Entry(board, route, (0.0, 0.0, -gap * (i + 1)), view=Sheet(board, route, 'plane%d:%s' % (i, net))))
+            out.append(Entry(board, route, (0.0, 0.0, -gap * (len(board.plane_layers) + 1)), view=Sheet(board, route, 'bottom')))
+            return out
+        levels = len(here()[0].plane_layers) + 1
+        figure(name + '-exploded', exploded, [bw / 2.0, bh / 2.0, -bw * 0.13 * (levels - 1.0) / 2.0], (236, 24, big * (2.35 + 0.18 * levels), 26, 0.0),
+               title + '   PARTS, TOP COPPER, %d PLANES, BOTTOM COPPER' % (levels - 1), scale=16, floor=-bw * 0.13 * (levels + 0.7), exposure=0.85)
+    print('rendered: %s' % (', '.join(made) or 'nothing'))
 
 
 if __name__ == '__main__':

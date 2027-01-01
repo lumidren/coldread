@@ -41,7 +41,7 @@ def plot(board, route, found, number):
     s = route.stats()
     errors = sum(len(found[k]) for k in ('shorts', 'close', 'high', 'opens', 'planes', 'pads', 'bodies', 'mechanics')) + len(route.failed)
     inner = board.plane_layers
-    stack = [('L1  F.Cu', 'signal + ground pour')] + [('L%d  In%d.Cu' % (i + 2, i + 1), 'solid %s plane' % net) for i, net in enumerate(inner)] + \
+    stack = [('L1  F.Cu', 'signal + ground pour')] + [('L%d  In%d.Cu' % (i + 2, i + 1), 'tracks' if net == 'SIG' else 'solid %s plane' % net) for i, net in enumerate(inner)] + \
             [('L%d  B.Cu' % (len(inner) + 2), 'signal + ground pour'), ('Board', 'FR-4, %d layers, 1.6 mm' % (len(inner) + 2)), ('Finish', 'ENIG, matte black mask, white legend')]
     rows = [('Parts placed', '%d' % len(board.placed)), ('Pads', '%d' % sum(1 for _ in board.pads())),
             ('Connections routed', '%d of %d' % (s['routed'], s['connections'])),

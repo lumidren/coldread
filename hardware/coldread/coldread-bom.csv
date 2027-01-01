@@ -1,0 +1,75 @@
+References,Quantity,Value,Description,Part number,Footprint,Status,Note,Document
+C1 C9 C10 C143,4,100u 50V,"Electrolytic capacitor, 100 uF, 50 V, 10 x 10.5 mm",generic,CP_Elec_10x10.5,generic,,
+C2,1,4.7uF,"Ceramic capacitor, 4.7uF, 50 V X7R, 1206",generic,C_1206_3216Metric,generic,,
+C3,1,330u 16V,"Electrolytic capacitor, 330 uF, 16 V, low ESR, 10 x 10.5 mm",generic,CP_Elec_10x10.5,generic,,
+C4 C5 C6 C8 C11 C12 C13 C131,8,10uF,"Ceramic capacitor, 10uF, 25 V X7R, 1206",generic,C_1206_3216Metric,generic,,
+C7 C14 C126,3,1uF,"Ceramic capacitor, 1uF, 25 V X7R, 0805",generic,C_0805_2012Metric,generic,,
+C15 C17 C19 C21 C23 C25 C27 C29 C31 C33 C35 C37 C39 C41 C43 C45 C47 C49 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 C97 C98 C99 C101 C102 C103 C104 C106 C107 C108 C109 C110 C111 C124 C132 C133 C137 C138 C144 C146 C147,84,100nF,"Ceramic capacitor, 100nF, 50 V X7R, 0603",generic,C_0603_1608Metric,generic,,
+C16 C18 C20 C22 C24 C26 C28 C30 C32 C34 C36 C38 C40 C42 C44 C46 C48 C50 C105 C125 C127 C128 C129 C130 C134 C135 C139 C140,28,1nF,"Ceramic capacitor, 1nF, 50 V C0G, 0603",generic,C_0603_1608Metric,generic,,
+C75 C100 C112 C113 C114 C115 C116 C117 C118 C119 C120 C121 C122 C123 C142 C145,16,10nF,"Ceramic capacitor, 10nF, 50 V X7R, 0603",generic,C_0603_1608Metric,generic,,
+C136 C141,2,33nF,"Ceramic capacitor, 33nF, 50 V X7R, 0603",generic,C_0603_1608Metric,generic,,
+D1 D3 D7 D9 D22,5,SS34,"Schottky diode, 40 V, 3 A",SS34,D_SMA,library,,https://www.vishay.com/docs/88751/ss32.pdf
+D2 D6,2,SMCJ28A,"Transient suppressor, 28 V stand-off, 1500 W",SMCJ28A,D_SMC,generic,,https://www.littelfuse.com/assetdocs/tvs-diodes-smcj-series-datasheet
+D4 D5 D10,3,GREEN,"LED, green, 0805",generic,LED_0805_2012Metric,generic,,
+D8,1,AMBER,"LED, amber, 0805",generic,LED_0805_2012Metric,generic,,
+D11 D12,2,RED,"LED, red, 0805",generic,LED_0805_2012Metric,generic,,
+D13 D14 D15 D16 D17 D18 D19 D20 D21,9,BAV99,Two switching diodes in series,BAV99,SOT-23,library,"KiCad 9 names its pins K, A, K; its own drawing shows anode 1, cathode 2, middle 3, as the BAV99S and BAT54S do. The drawing is followed.",https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf
+F1,1,1812L200/24,"Resettable fuse, 2 A hold, 24 V, 1812",1812L200/24,Fuse_1812_4532Metric,UNCONFIRMED,Rating chosen from the part name; the curve at cold and hot has not been read.,
+F2,1,1812L050/30,"Resettable fuse, 0.5 A hold, 30 V, 1812",1812L050/30,Fuse_1812_4532Metric,UNCONFIRMED,Rating chosen from the part name; the curve at cold and hot has not been read.,
+J1 J14 J15,3,"MKDS 1,5/ 2-5,08","Screw terminal, 2 way, 5.08 mm","MKDS 1,5/ 2-5,08","TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",library,,https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721
+J2 J3 J22,3,"MKDS 1,5/ 4-5,08","Screw terminal, 4 way, 5.08 mm","MKDS 1,5/ 4-5,08","TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal",library,,https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721
+J4 J5,2,Teensy 4.1 left,"Socket strip 1 x 24, 2.54 mm: one side of the Teensy 4.1",PPTC241LFBN-RC,PinSocket_1x24_P2.54mm_Vertical,confirmed,Pin order read from PJRC's card (docs/research/processor-facts.md). Row spacing 15.24 mm from PJRC's drawing.,https://www.pjrc.com/teensy/card11a_rev4_web.pdf
+J6 J13 J16,3,BENCH,"Pin header 1 x 2, 2.54 mm",generic,PinHeader_1x02_P2.54mm_Vertical,generic,,
+J7 J8 J9 J10 J11 J12 J20 J21,8,"MKDS 1,5/ 6-5,08","Screw terminal, 6 way, 5.08 mm","MKDS 1,5/ 6-5,08","TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal",library,,https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721
+J17,1,"MKDS 1,5/ 3-5,08","Screw terminal, 3 way, 5.08 mm","MKDS 1,5/ 3-5,08","TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",library,,https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721
+J18 J19,2,"MKDS 1,5/ 8-5,08","Screw terminal, 8 way, 5.08 mm","MKDS 1,5/ 8-5,08","TerminalBlock_Phoenix_MKDS-1,5-8-5.08_1x08_P5.08mm_Horizontal",library,,https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721
+L1,1,33uH,"Shielded inductor, 33 uH, 3 A or more",generic 12 x 12 mm,L_12x12mm_H6mm,UNCONFIRMED,"Value from the usual LM2596-5.0 circuit. The data sheet's selection chart has not been opened, and no maker is chosen.",
+Q1,1,AO3401A,"P-channel MOSFET, 30 V, 4 A",AO3401A,SOT-23,library,,http://www.aosmd.com/pdfs/datasheet/AO3401A.pdf
+Q2 Q39,2,2N7002,"N-channel MOSFET, 60 V",2N7002,SOT-23,library,,https://www.onsemi.com/pub/Collateral/NDS7002A-D.PDF
+Q3 Q5 Q7 Q9 Q11 Q13 Q15 Q17 Q19 Q21 Q23 Q25 Q27 Q29 Q31 Q33 Q35 Q37,18,FGD3040G2-F085,"Ignition IGBT, 400 V self-clamped, logic-level gate, DPAK",FGD3040G2-F085,TO-252-2,UNCONFIRMED,"Gate 1, collector tab, emitter 3 is the usual DPAK order; clamp voltage, energy and gate threshold still to be read from the data sheet.",https://www.onsemi.com/pdf/datasheet/fgd3040g2-f085-d.pdf
+Q4 Q6 Q8 Q10 Q12 Q14 Q16 Q18 Q20 Q22 Q24 Q26 Q28 Q30 Q32 Q34 Q36 Q38,18,MMBTA44,"High-voltage NPN, 400 V",MMBTA44,SOT-23,UNCONFIRMED,The ignition IGBT may clamp a little above 400 V. With the base held low this part usually takes more than its 400 V open-base rating; confirm that figure.,https://diotec.com/request/datasheet/mmbta42.pdf
+Q40 Q41 Q42 Q43 Q44 Q45 Q46 Q47 Q48 Q49 Q50 Q51,12,BSS84,"P-channel MOSFET, 50 V",BSS84,SOT-23,library,,http://assets.nexperia.com/documents/data-sheet/BSS84.pdf
+Q52,1,AO3400A,"N-channel MOSFET, 30 V, 5.7 A",AO3400A,SOT-23,library,,http://www.aosmd.com/pdfs/datasheet/AO3400A.pdf
+R1 R2 R14 R18 R20 R21 R26 R28 R29 R34 R36 R37 R42 R44 R45 R50 R52 R53 R58 R60 R61 R66 R68 R69 R74 R76 R77 R82 R84 R85 R90 R92 R93 R98 R100 R101 R106 R108 R109 R114 R116 R117 R122 R124 R125 R130 R132 R133 R138 R140 R141 R146 R148 R149 R154 R156 R157 R162 R181 R238 R239 R262 R263,63,1k,"Resistor, 1k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R3 R7 R8,3,470R,"Resistor, 470R, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R4 R5 R6,3,330R,"Resistor, 330R, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R9 R11 R15 R16 R22 R30 R38 R46 R54 R62 R70 R78 R86 R94 R102 R110 R118 R126 R134 R142 R150 R158 R163 R167 R168 R170 R171 R172 R173 R175 R183 R186 R189 R192 R195 R198 R201 R204 R207 R210 R213 R216 R219 R220 R221 R227 R228 R231 R233 R235 R237 R240 R246 R247 R248 R249 R255 R256 R257 R258 R260 R266 R267 R268,64,10k,"Resistor, 10k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R10 R12 R17 R261,4,15k,"Resistor, 15k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R13 R222 R223 R241 R250 R259,6,100k,"Resistor, 100k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R19 R27 R35 R43 R51 R59 R67 R75 R83 R91 R99 R107 R115 R123 R131 R139 R147 R155,18,20m,"Resistor, 20m, 1 %, 2512",generic,R_2512_6332Metric,generic,,
+R23 R24 R31 R32 R39 R40 R47 R48 R55 R56 R63 R64 R71 R72 R79 R80 R87 R88 R95 R96 R103 R104 R111 R112 R119 R120 R127 R128 R135 R136 R143 R144 R151 R152 R159 R160 R177 R178,38,510k,"Resistor, 510k, 1 %, 1206",generic,R_1206_3216Metric,generic,,
+R25 R33 R41 R49 R57 R65 R73 R81 R89 R97 R105 R113 R121 R129 R137 R145 R153 R161 R179,19,39k,"Resistor, 39k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R164 R165,2,2.2k,"Resistor, 2.2k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R166,1,200k,"Resistor, 200k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R169 R243 R252,3,30.1k,"Resistor, 30.1k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R174 R176 R224,3,470k,"Resistor, 470k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R180,1,49.9R,"Resistor, 49.9R, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R182,1,23.2k,"Resistor, 23.2k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R184 R187 R190 R193 R196 R199 R202 R205 R208 R211 R214 R217,12,2.49k,"Resistor, 2.49k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R185 R188 R191 R194 R197 R200 R203 R206 R209 R212 R215 R218 R242 R251,14,1M,"Resistor, 1M, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R225 R226 R229 R230 R232 R234 R236,7,4.7k,"Resistor, 4.7k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R244 R253,2,5.76k,"Resistor, 5.76k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R245 R254,2,121k,"Resistor, 121k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R264,1,3.3k,"Resistor, 3.3k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R265,1,1.5k,"Resistor, 1.5k, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+R269,1,120R,"Resistor, 120R, 1 %, 0603",generic,R_0603_1608Metric,generic,,
+RN1 RN2 RN3 RN4 RN5 RN6 RN7 RN8 RN9 RN10,10,4x 100k,"Four resistors, convex ends",CAY16 series,R_Array_Convex_4x0603,generic,,https://www.bourns.com/docs/Product-Datasheets/CAY16.pdf
+RN11 RN12 RN13 RN14 RN15 RN16 RN17 RN18 RN19,9,4x 4.7k,"Four resistors, convex ends",CAY16 series,R_Array_Convex_4x0603,generic,,https://www.bourns.com/docs/Product-Datasheets/CAY16.pdf
+U1,1,LM2596S-5.0/NOPB,"Step-down regulator, 5 V, 3 A, 40 V input",LM2596S-5.0/NOPB,TO-263-5_TabPin3,library,,https://www.ti.com/lit/ds/symlink/lm2596.pdf
+U2,1,AMS1117-3.3,"Linear regulator, 3.3 V, 1 A",AMS1117-3.3,SOT-223-3_TabPin2,library,,http://www.advanced-monolithic.com/pdf/ds1117.pdf
+U3,1,L78M05CDT-TR,"Linear regulator, 5 V, 0.5 A, 35 V input",L78M05CDT-TR,TO-252-2,library,,https://www.st.com/resource/en/datasheet/l78m.pdf
+U4,1,SC1631,"Raspberry Pi Pico 2, soldered flat by its castellated edges",SC1631,RaspberryPi_Pico_SMD,confirmed,Pinout read from the maker's data sheet (docs/research/processor-facts.md). The footprint is the KiCad one for the first Pico.,https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf
+U5 U6 U7 U8 U9 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20 U21 U22,18,INA180A1IDBVR,"Current sense amplifier, 20 V/V",INA180A1IDBVR,SOT-23-5,library,,https://www.ti.com/lit/ds/symlink/ina180.pdf
+U23 U24 U25 U26 U27,5,SN74AHCT08PWR,"Four AND gates, 5 V supply, 3.3 V inputs",SN74AHCT08PWR,TSSOP-14_4.4x5mm_P0.65mm,library,Pinout of the 7408 in the KiCad library.,https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf
+U28 U29 U30 U66 U67 U68,6,SN74AHC595PWR,Shift register with output latch,SN74AHC595PWR,TSSOP-16_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/sn74ahc595.pdf
+U31 U32 U33 U47 U48 U49 U50 U51,8,SN74LV165APWR,Parallel-in shift register,SN74LV165APWR,TSSOP-16_4.4x5mm_P0.65mm,library,Pinout of the 74HC165 in the KiCad library.,https://www.ti.com/lit/ds/symlink/sn74lv165a.pdf
+U34 U35 U36,3,DAC7578SPWR,"Eight 12-bit converters, voltage output, I2C",DAC7578SPWR,TSSOP-16_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/dac7578.pdf
+U37 U38 U39 U40 U41 U42 U43 U44 U45 U46,10,LM2901PWR,"Four comparators, open collector",LM2901PWR,TSSOP-14_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/lm2901.pdf
+U52 U53 U54 U55 U56 U57 U58 U59 U60,9,ADC128S102CIMT/NOPB,"Eight-input 12-bit converter, 1 MSPS, SPI",ADC128S102CIMT/NOPB,TSSOP-16_4.4x5mm_P0.65mm,UNCONFIRMED,"Pinout taken from the KiCad symbol of the ST ADC1283, which is sold as pin-compatible. Check against the TI data sheet.",https://www.ti.com/lit/ds/symlink/adc128s102.pdf
+U61,1,SN74HC138PWR,Three-to-eight decoder,SN74HC138PWR,TSSOP-16_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/sn74hc138.pdf
+U62 U63 U64,3,CD74HCT4051PWR,Eight-to-one analogue switch,CD74HCT4051PWR,TSSOP-16_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/cd74hct4051.pdf
+U65 U72 U73,3,TLV9064IPWR,"Four rail-to-rail amplifiers, 10 MHz",TLV9064IPWR,TSSOP-14_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/tlv9064.pdf
+U69 U70,2,SN74AHCT595PWR,"Shift register with output latch, 3.3 V inputs on a 5 V supply",SN74AHCT595PWR,TSSOP-16_4.4x5mm_P0.65mm,library,,https://www.ti.com/lit/ds/symlink/sn74ahct595.pdf
+U71,1,LM2903DR,"Two comparators, open collector",LM2903DR,SOIC-8_3.9x4.9mm_P1.27mm,library,,https://www.ti.com/lit/ds/symlink/lm2903.pdf
+U74,1,VNH5019A-E,"Full bridge for the throttle motor, 41 V",VNH5019A-E,ST_MultiPowerSO-30,library,,https://www.st.com/resource/en/datasheet/vnh5019a-e.pdf
+U75,1,TJA1051T/3,CAN transceiver with a 3.3 V logic supply,TJA1051T/3,SOIC-8_3.9x4.9mm_P1.27mm,library,,https://www.nxp.com/docs/en/data-sheet/TJA1051.pdf

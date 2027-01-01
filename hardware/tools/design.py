@@ -49,6 +49,7 @@ CAT = {
     'SMCJ28A': P('D_SMC', 'SMCJ28A', 'Transient suppressor, 28 V stand-off, 1500 W', 'https://www.littelfuse.com/assetdocs/tvs-diodes-smcj-series-datasheet', 'generic', mark='28A'),
     'L33': P('L_12x12mm_H6mm', 'generic 12 x 12 mm', 'Shielded inductor, 33 uH, 3 A or more', '', 'UNCONFIRMED', 'Value from the usual LM2596-5.0 circuit. The data sheet\'s selection chart has not been opened, and no maker is chosen.', mark='330'),
     'FUSE': P('Fuse_1812_4532Metric', '1812L200/24', 'Resettable fuse, 2 A hold, 24 V, 1812', '', 'UNCONFIRMED', 'Rating chosen from the part name; the curve at cold and hot has not been read.'),
+    'FUSE05': P('Fuse_1812_4532Metric', '1812L050/30', 'Resettable fuse, 0.5 A hold, 30 V, 1812', '', 'UNCONFIRMED', 'Rating chosen from the part name; the curve at cold and hot has not been read.'),
     # switches
     'IGBT': P('TO-252-2', 'FGD3040G2-F085', 'Ignition IGBT, 400 V self-clamped, logic-level gate, DPAK', 'https://www.onsemi.com/pdf/datasheet/fgd3040g2-f085-d.pdf', 'UNCONFIRMED',
               'Gate 1, collector tab, emitter 3 is the usual DPAK order; clamp voltage, energy and gate threshold still to be read from the data sheet.', mark='3040G2'),
@@ -139,6 +140,8 @@ def symbol_for(key, prefix='U'):
             name = ('IN%d%s' % (unit, name) if name in ('+', '-') else '%d%s' % (unit, 'IN' if kind == 'input' else 'OUT'))
         if key == 'PICO' and name in ('GND', 'AGND'):       # KiCad marks these as supply outputs; on a carrier board they are fed
             kind = 'passive'
+        if key == 'ADC128S102' and name == 'DOUT':          # lets go of the line while its select pin is high; KiCad's symbol says plain output
+            kind = 'tri_state'
         name = name.replace('~{', '/').replace('}', '').replace('~', number)
         (right if kind in ('output', 'power_in', 'power_out', 'open_collector', 'tri_state') else left).append((number, name, kind))
     if not left or not right or abs(len(left) - len(right)) > 14:
@@ -156,7 +159,7 @@ def strip(name, n, labels=None):
 
 
 THREE = {'2N7002': 'NMOS', 'BSS138': 'NMOS', 'AO3400A': 'NMOS', 'BSS84': 'PMOS', 'AO3401A': 'PMOS', 'MMBTA44': 'NPN', 'IGBT': 'IGBT', 'BAV99': 'BAV99'}
-TWO = {'SS34': 'DS', 'SMBJ28A': 'DZ', 'SMCJ28A': 'DZ', 'L33': 'L', 'FUSE': 'F', 'CP100': 'CP', 'CP330': 'CP', 'LED_RED': 'LED', 'LED_GREEN': 'LED', 'LED_AMBER': 'LED', 'BTN': 'SW'}
+TWO = {'SS34': 'DS', 'SMBJ28A': 'DZ', 'SMCJ28A': 'DZ', 'L33': 'L', 'FUSE': 'F', 'FUSE05': 'F', 'CP100': 'CP', 'CP330': 'CP', 'LED_RED': 'LED', 'LED_GREEN': 'LED', 'LED_AMBER': 'LED', 'BTN': 'SW'}
 
 
 class Sheet(object):

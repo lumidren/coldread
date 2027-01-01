@@ -13,9 +13,9 @@ inner planes) and asks:
   planes      each inner plane is rebuilt as the board area minus an antipad around every
               via and through-hole pad of another net. Is the plane still one piece, and
               does every via and through-hole pad of the plane's net land on it?
-  opens       flood-filling each net's copper, with vias and through-hole pads joining
-              the outer layers, and the inner planes joining only what really lands on
-              the same piece of plane: is every pad of the net in one piece?
+  opens       is every pad of a net in one piece? For signals, from the exact outlines of tracks, vias
+              and pads. For ground and the supplies, by flood-filling the copper, with the inner planes
+              joining only what really lands on the same piece of plane.
   high volts  is any copper of a high-voltage net closer than 1.0 mm to other copper on its layer, or a
               barrel of one closer than 1.0 mm to a plane? Pads of one part are left out: the package sets those.
   mechanics   overlapping pads, overlapping bodies, copper too near the board edge or a
@@ -67,9 +67,10 @@ def extent(poly):
 def check(board, route):
     grid = R.Route(board, route.grounds)
     W, H, N = grid.W, grid.H, grid.N
-    net_of = [[0] * N, [0] * N]          # which net's copper is on each cell, per layer
-    is_pad = [bytearray(N), bytearray(N)]
-    routed = [bytearray(N), bytearray(N)]   # tracks, vias and pours: the copper the router added
+    sheets = range(board.sheets)            # layers of tracks: top, bottom, then the inner ones
+    net_of = [[0] * N for _ in sheets]      # which net's copper is on each cell, per layer
+    is_pad = [bytearray(N) for _ in sheets]
+    routed = [bytearray(N) for _ in sheets]   # tracks, vias and pours: the copper the router added
     ids, names = {}, {}
 
     def nid(net):
@@ -88,7 +89,7 @@ def check(board, route):
                 shorts.add((names[cell[c]], names[n], round((c % W) * G, 1), round((c // W) * G, 1), layer))
             cell[c] = n
 
-    pad_cells, unconnected, pad_ref = {}, 0, ({}, {})
+    pad_cells, unconnected, pad_ref = {}, 0, [{} for _ in sheets]
     for pad in board.pads():
         cells = grid.poly_cells(pad.poly, grow=0.1)
         pad_cells[id(pad)] = cells
@@ -97,7 +98,7 @@ def check(board, route):
         else:
             unconnected += 1
             n = nid('unconnected pad %s.%s' % (pad.ref, pad.pin))
-        for layer in ((0, 1) if pad.th else (0,)):
+        for layer in (sheets if pad.th else (0,)):
             put(layer, cells, n, pad=True)
             for c in cells:
                 is_pad[layer][c] = 1
@@ -122,12 +123,12 @@ def check(board, route):
         c = grid.idx(*grid.cell(x, y))
         cells = grid.disk(c, VIA_R)
         via_cells.append((c, net))
-        for layer in (0, 1):
+        for layer in sheets:
             put(layer, cells, nid(net))
             for k in cells:
                 routed[layer][k] = 1
             segments.append((layer, (x, y), (x, y), 0.3, net))
-    pour = [[0] * N, [0] * N]               # net id of the pour on each cell
+    pour = [[0] * N for _ in sheets]               # net id of the pour on each cell
     for net, layers in route.pours.items():
         n = nid(net)
         for layer, rects in layers.items():
@@ -144,11 +145,11 @@ def check(board, route):
                         if pour[layer][c] and pour[layer][c] != n:
                             shorts.add((names[pour[layer][c]] + ' pour', net + ' pour', round(i * G, 1), round(j * G, 1), layer))
                         pour[layer][c] = n
-    copper = [[net_of[layer][c] or pour[layer][c] for c in range(N)] for layer in (0, 1)]
+    copper = [[net_of[layer][c] or pour[layer][c] for c in range(N)] for layer in sheets]
 
     # ---- clearance on the grid: copper of two nets in neighbouring cells
     close = set()
-    for layer in (0, 1):
+    for layer in sheets:
         cell, pads_here = copper[layer], is_pad[layer]
         for c in range(N):
             n = cell[c]
@@ -172,7 +173,7 @@ def check(board, route):
         for bx in range(int(min(a[0], b[0]) // 2), int(max(a[0], b[0]) // 2) + 1):
             for by in range(int(min(a[1], b[1]) // 2), int(max(a[1], b[1]) // 2) + 1):
                 for pad in buckets.get((bx, by), ()):
-                    if id(pad) in seen or pad.net == net or (layer == 1 and not pad.th):
+                    if id(pad) in seen or pad.net == net or (layer and not pad.th):
                         continue
                     seen.add(id(pad))
                     gap = seg_poly(a, b, pad.poly) - half
@@ -187,7 +188,7 @@ def check(board, route):
         k = int(HIGH / G) + 2
         ring = sorted((math.hypot(di, dj) * G - 0.2, di, dj) for dj in range(-k, k + 1) for di in range(-k, k + 1) if di or dj)
         ring = [(gap, di, dj) for gap, di, dj in ring if gap < HIGH + 0.25]
-        for layer in (0, 1):
+        for layer in sheets:
             cell = copper[layer]
             for c in range(W, N - W):
                 n = cell[c]
@@ -223,7 +224,7 @@ def check(board, route):
         ra, rb = find(a), find(b)
         if ra != rb:
             parent[ra] = rb
-    for layer in (0, 1):
+    for layer in sheets:
         cell = copper[layer]
         off = layer * N
         for c in range(N):
@@ -241,11 +242,13 @@ def check(board, route):
                     if k >= 0 and net_of[layer][k] == n:
                         join(off + c, off + k)
     for c, net in via_cells:
-        join(c, N + c)
+        for k in sheets[1:]:
+            join(c, k * N + c)
     for pad in board.pads():
         if pad.th:
             for c in pad_cells[id(pad)]:
-                join(c, N + c)
+                for k in sheets[1:]:
+                    join(c, k * N + c)
     # ---- inner planes: the board area minus the antipads of every foreign barrel
     plane_errors, plane_pieces = [], {}
     edge = R.Route(board, route.planes)
@@ -314,11 +317,16 @@ def check(board, route):
     for pad in board.pads():
         if pad.net:
             by_net.setdefault(pad.net, []).append(pad)
+    exact = touching(board, route)
     opens = []
     for net, pads in by_net.items():
         if len(pads) < 2:
             continue
         groups = {}
+        if net not in route.pours and net not in route.planes:      # joined by what really touches, not by neighbouring cells
+            for pad in pads:
+                groups.setdefault(exact[id(pad)], []).append(pad)
+            pads = ()
         for pad in pads:
             # a cell this pad really owns: where two pads sit closer than a cell, the first cell can belong to the neighbour
             mine = [c for c in pad_cells[id(pad)] if net_of[0][c] == ids[net]]
@@ -346,7 +354,7 @@ def check(board, route):
         gap, what = min(gaps)
         if gap < 1.1:
             mech.add('fiducial at %.1f, %.1f is %.2f mm from %s' % (fx, fy, gap, what))
-    for layer in (0, 1):
+    for layer in sheets:
         cell = copper[layer]
         for c in range(N):
             if not cell[c]:
@@ -366,9 +374,62 @@ def check(board, route):
                 if routed[0][c] or pour[0][c]:
                     mech.add('top copper under the Pico (%s)' % names[copper[0][c]])
     return {'shorts': sorted(shorts), 'close': sorted(close), 'opens': sorted(opens), 'high': sorted(high),
-            'pads': pad_overlaps(board), 'bodies': body_overlaps(board), 'mechanics': sorted(mech),
+            'pads': pad_overlaps(board), 'bodies': body_overlaps(board) + courtyard_overlaps(board), 'mechanics': sorted(mech),
             'planes': sorted(plane_errors), 'plane_pieces': plane_pieces,
             'smallest_high': round(smallest_high, 2), 'smallest_pad_clearance': round(smallest, 3), 'unconnected_pads': unconnected}
+
+
+def touching(board, route):
+    """For every pad, a number that it shares with the pads its copper really reaches. Tracks, vias and pads of one net are joined
+    when their outlines overlap by at least 0.01 mm, measured on the shapes themselves and not on the grid."""
+    items, by_net, parent = [], {}, []
+
+    def add(net, layers, kind, shape, half):
+        by_net.setdefault(net, []).append(len(items))
+        items.append((layers, kind, shape, half))
+        parent.append(len(parent))
+        return len(items) - 1
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    every = tuple(range(board.sheets))
+    mine = {}
+    for pad in board.pads():
+        mine[id(pad)] = add(pad.net or 'open %s.%s' % (pad.ref, pad.pin), every if pad.th else (0,), 'pad', pad.poly, 0.0)
+    for layer, pts, width, net in route.tracks:
+        for a, b in zip(pts, pts[1:]):
+            add(net, (layer,), 'line', (a, b), width / 2.0)
+    for x, y, net in route.vias:
+        add(net, every, 'line', ((x, y), (x, y)), 0.3)
+
+    def box(k):
+        _l, _kind, shape, half = items[k]
+        x0, y0, x1, y1 = extent(shape)
+        return x0 - half, y0 - half, x1 + half, y1 + half
+    for net, some in by_net.items():
+        if net in route.pours or net in route.planes:
+            continue
+        boxes = sorted((box(k), k) for k in some)
+        for i, (A, a) in enumerate(boxes):
+            for B, b in boxes[i + 1:]:
+                if B[0] > A[2]:
+                    break
+                if B[1] > A[3] or A[1] > B[3] or not set(items[a][0]) & set(items[b][0]) or find(a) == find(b):
+                    continue
+                (_la, ka, sa, ha), (_lb, kb, sb, hb) = items[a], items[b]
+                if ka == 'pad' and kb == 'pad':
+                    gap = min(seg_poly(sa[q], sa[(q + 1) % len(sa)], sb) for q in range(len(sa)))
+                elif ka == 'pad' or kb == 'pad':
+                    poly, (p, q) = (sa, sb) if ka == 'pad' else (sb, sa)
+                    gap = seg_poly(p, q, poly)
+                else:
+                    gap = seg_seg(sa[0], sa[1], sb[0], sb[1])
+                if gap <= ha + hb - 0.01:
+                    parent[find(a)] = find(b)
+    return dict((k, find(v)) for k, v in mine.items())
 
 
 def pad_overlaps(board):
@@ -389,6 +450,26 @@ def pad_overlaps(board):
                 gap = min(seg_poly(a.poly[k], a.poly[(k + 1) % n], b.poly) for k in range(n))
                 if gap < MIN_CLEAR - 1e-6:
                     out.append(('%s.%s' % (a.ref, a.pin), '%s.%s' % (b.ref, b.pin)))
+    return out
+
+
+def courtyard_overlaps(board):
+    """Parts closer than their KiCad courtyards allow."""
+    import packages
+    boxes = []
+    for p in board.placed:
+        c = packages.court(p.part.footprint.split(':')[1])
+        if c:
+            a, b = M.rot_point(c[0], c[1], p.rot), M.rot_point(c[2], c[3], p.rot)
+            boxes.append((min(a[0], b[0]) + p.cx, min(a[1], b[1]) + p.cy, max(a[0], b[0]) + p.cx, max(a[1], b[1]) + p.cy, p.ref))
+    boxes.sort()
+    out = []
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1:]:
+            if b[0] >= a[2] - 1e-6:
+                break
+            if a[1] < b[3] - 1e-6 and b[1] < a[3] - 1e-6:
+                out.append((a[4], b[4]))
     return out
 
 

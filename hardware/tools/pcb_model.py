@@ -534,7 +534,7 @@ class Placed(object):
 class Board(object):
     def __init__(self, name, title, width, height, design, holes=()):
         self.name, self.title, self.width, self.height, self.layers = name, title, width, height, 4
-        self.plane_layers = ['GND', '+3V3']     # the inner layers, from the top down: one net each
+        self.plane_layers = ['GND', '+3V3']     # the inner layers, from the top down: a net for a plane, 'SIG' for a layer of tracks
         self.hv = set()                 # nets that need 1.0 mm to everything else
         self.rails = set(['GND', '+3V3', '+5V', 'VSYS', 'VBAT_F', 'VLDO'])
         self.silk_lines, self.fallback = [], {}
@@ -553,7 +553,12 @@ class Board(object):
 
     @property
     def planes(self):
-        return sorted(set(self.plane_layers))
+        return sorted(set(self.plane_layers) - {'SIG'})
+
+    @property
+    def sheets(self):
+        """How many layers carry tracks: top (0), bottom (1), then the inner ones from the top down (2, 3)."""
+        return 2 + self.plane_layers.count('SIG')
 
     # ---- isolation domains --------------------------------------------------
     def domains(self, paint, nets_by_domain):

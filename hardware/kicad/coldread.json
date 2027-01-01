@@ -1,0 +1,27 @@
+{
+ "what": "KiCad ERC and DRC on the files in hardware/coldread, zones filled by KiCad",
+ "command": "python3 hardware/tools/kicad_check.py coldread",
+ "kicad": "9.0.8",
+ "files_sha256": "47e744db1d9155150a222554399cf84c0adb5283bb6364d42d0d1e1e6a653961",
+ "zones_filled": true,
+ "erc": {
+  "errors": 0,
+  "warnings": 0,
+  "by_type": {}
+ },
+ "drc": {
+  "errors": 0,
+  "warnings": 1,
+  "by_type": {
+   "warning: lib_footprint_mismatch": 1
+  },
+  "unconnected": 0,
+  "schematic_mismatches": 0
+ },
+ "every_message": [
+  "warning Footprint 'RaspberryPi_Pico_SMD' does not match copy in library 'coldread'. | Footprint U4 at 56.6, 153.0"
+ ],
+ "known": {
+  "lib_footprint_mismatch": "KiCad says its Pico footprint differs from the library copy: the writer drops the drawing's groups. Pads are compared one by one by read_back()."
+ }
+}
