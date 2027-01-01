@@ -286,9 +286,10 @@ class Sheet(object):
         W, H = b.width, b.height
         f = lambda y: H - y  # noqa: E731
         o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" width="%d" height="%d">' % (W, H, W * SCALE, H * SCALE), '<rect width="%g" height="%g" fill="#000"/>' % (W, H)]
-        if self.which == 'bottom':
+        if self.which.startswith('tracks'):
+            sheet = int(self.which.split(':')[1])
             o.append('<g fill="none" stroke="#f00" stroke-linecap="round" stroke-linejoin="round">%s</g>' % ''.join(
-                '<polyline points="%s" stroke-width="%.2f"/>' % (' '.join('%.3f,%.3f' % (x, f(y)) for x, y in pts), width) for layer, pts, width, net in route.tracks if layer == 1))
+                '<polyline points="%s" stroke-width="%.2f"/>' % (' '.join('%.3f,%.3f' % (x, f(y)) for x, y in pts), width) for layer, pts, width, net in route.tracks if layer == sheet))
             o.append('<g fill="#f00">%s</g>' % ''.join('<circle cx="%.3f" cy="%.3f" r="0.3"/>' % (x, f(y)) for x, y, net in route.vias))
             o.append('<g fill="#f00">%s</g>' % ''.join('<polygon points="%s"/>' % ' '.join('%.3f,%.3f' % (x, f(y)) for x, y in p.poly) for p in b.pads() if p.th))
         else:
@@ -606,13 +607,15 @@ def main():
             board, route = get(n)
             gap = bw * LIFT
             out = [Entry(board, route, (0.0, 0.0, gap * 1.25), view=Parts(board)), Entry(board, route, (0.0, 0.0, 0.0), view=Bare(board, route))]
+            sheet = 2
             for i, net in enumerate(board.plane_layers):
-                out.append(Entry(board, route, (0.0, 0.0, -gap * (i + 1)), view=Sheet(board, route, 'plane%d:%s' % (i, net))))
-            out.append(Entry(board, route, (0.0, 0.0, -gap * (len(board.plane_layers) + 1)), view=Sheet(board, route, 'bottom')))
+                out.append(Entry(board, route, (0.0, 0.0, -gap * (i + 1)), view=Sheet(board, route, 'tracks:%d' % sheet if net == 'SIG' else 'plane%d:%s' % (i, net))))
+                sheet += net == 'SIG'
+            out.append(Entry(board, route, (0.0, 0.0, -gap * (len(board.plane_layers) + 1)), view=Sheet(board, route, 'tracks:1')))
             return out
         levels = len(here()[0].plane_layers) + 1
-        figure(name + '-exploded', exploded, [bw / 2.0, bh / 2.0, -bw * LIFT * (levels - 1.3) / 2.0], (236, 27, big * (1.75 + 0.2 * levels), 26, 0.0),
-               title + '   PARTS, TOP COPPER, %d PLANES, BOTTOM COPPER' % (levels - 1), scale=16, floor=-bw * LIFT * (levels + 0.7), exposure=1.0)
+        figure(name + '-exploded', exploded, [bw / 2.0, bh / 2.0, -bw * LIFT * (levels - 1.3) / 2.0], (236, 27, big * (1.75 + 0.23 * levels), 26, 0.0),
+               title + '   PARTS, %d TRACK LAYERS, %d PLANES' % (here()[0].sheets, levels + 1 - here()[0].sheets), scale=16, floor=-bw * LIFT * (levels + 0.7), exposure=1.0)
     print('rendered: %s' % (', '.join(made) or 'nothing'))
 
 

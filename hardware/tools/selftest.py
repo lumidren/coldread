@@ -71,7 +71,7 @@ def main():
         for p in D.real(d):
             for pin in list(p.nets):
                 keep = p.nets[pin]
-                for wrong in ('+5V', 'GND', kit.NC):
+                for wrong in ('+5V', 'GND', kit.NC, 'GATE_ON', 'CMD1', 'SAFE1'):
                     if wrong == keep:
                         continue
                     p.nets[pin] = wrong

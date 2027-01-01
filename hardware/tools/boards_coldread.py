@@ -493,7 +493,7 @@ def claims(s):
 #   bottom edge   sensors
 # --------------------------------------------------------------------------
 W, H = 214.0, 168.0
-FIDUCIALS = ((9.6, 64.0), (204.0, 64.0), (181.0, 30.0))
+FIDUCIALS = ((9.6, 64.0), (204.0, 64.0), (208.0, 28.0))
 X1 = 16.0                               # the first output's wire
 
 
@@ -672,6 +672,7 @@ def layout():
     board.reserve(196.4, 70.0, 203.0, 112.0)                    # names beside the right-hand terminals
     board.reserve(1.0, 75.0, 14.0, 90.0)                        # the bench link and its words
     board.reserve(1.0, 125.6, 16.0, 129.4)
+    board.reserve(166.0, 18.6, 204.0, 31.0)                     # the name
     board.reserve(8.0, 11.2, W - 8.0, 16.4)                     # names behind the bottom terminals
     board.reserve(X1 - 5.0, V(33.0), 202.0, H)                  # the output cells
     p.finish()
@@ -789,7 +790,7 @@ def legend(board, d, L):
     names = {'gate': 'BENCH LINK', 'hall': 'HALL PULL-UP', 'can': '120 OHM'}
     board.silk_texts += [
         (2.0, 86.6, names['gate'], 1.1, 0, 800, 'start', 0.04), (2.0, 78.6, 'PULL IT: NO GATE', 0.8, 0, 700, 'start', 0.0), (2.0, 77.2, 'CAN RISE', 0.8, 0, 700, 'start', 0.0),
-        (165.0, 45.0, 'COLDREAD', 6.4, 0, 800, 'middle', 0.9), (165.0, 40.6, 'IT HAS NEVER MET YOUR ENGINE', 1.1, 0, 700, 'middle', 0.12),
+        (185.0, 27.0, 'COLDREAD', 5.4, 0, 800, 'middle', 0.8), (185.0, 22.6, 'IT HAS NEVER MET YOUR ENGINE', 1.1, 0, 700, 'middle', 0.12), (185.0, 20.2, 'BENCH ONLY   REV A   2027', 1.0, 0, 700, 'middle', 0.1),
     ]
     board.silk_texts += [(1.4, top - 34.6, 'DOWN: BATT BATT GND GND', 0.8, 0, 800, 'start', 0.0), (W - 1.4, top - 34.6, 'DOWN: GND GND BATT BATT', 0.8, 0, 800, 'end', 0.0)]
     for ref, text in zip(r['led_pwr'] + r['led_s'] + [r['led_arm'][0], r['led_t'][0]], ('3V3', 'SAFE 3V3', 'SAFE OK', 'SAFE CUT', 'GATES LIVE', 'ECU')):
