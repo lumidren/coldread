@@ -1,0 +1,265 @@
+# -*- coding: utf-8 -*-
+"""What both boards share: the parts catalogue, and a sheet that parts are put on.
+
+A board is described in boards_double.py or boards_coldread.py, part by part and pin by pin. Everything else
+(KiCad files, parts lists, layout, renders) is made from that description.
+
+Status of a catalogue entry:
+  confirmed     the pinout was read from the maker's own document, and the document is named
+  library       pinout and footprint are those of the KiCad 9 library (pins.json, coldread.pretty); the maker's
+                document named here has not been opened
+  generic       any part of this value, size and rating will do
+  UNCONFIRMED   something is still to be checked before ordering; the note says what
+"""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kit  # noqa: E402
+from kit import NC  # noqa: E402
+
+DATE = '2027-01-01'
+REV = 'A'
+NOTE = 'Bench research design. Never for road use. Not built, not ordered.'
+with open(os.path.join(HERE, 'pins.json'), encoding='utf-8') as _fh:
+    PINS = json.load(_fh)['symbols']
+
+
+def P(fp, mpn, desc, ds='', status='library', note='', mark=None, sym=None):
+    return dict(fp='coldread:' + fp, mpn=mpn, desc=desc, ds=ds, status=status, note=note, mark=mark, sym=sym)
+
+
+T14, T16 = 'TSSOP-14_4.4x5mm_P0.65mm', 'TSSOP-16_4.4x5mm_P0.65mm'
+TB = 'TerminalBlock_Phoenix_MKDS-1,5-%d-5.08_1x%02d_P5.08mm_Horizontal'
+CAT = {
+    # modules
+    'PICO2': P('RaspberryPi_Pico_SMD', 'SC1631', 'Raspberry Pi Pico 2, soldered flat by its castellated edges', 'https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf',
+               'confirmed', 'Pinout read from the maker\'s data sheet (docs/research/processor-facts.md). The footprint is the KiCad one for the first Pico.', sym='PICO'),
+    'SOCKET24': P('PinSocket_1x24_P2.54mm_Vertical', 'PPTC241LFBN-RC', 'Socket strip 1 x 24, 2.54 mm: one side of the Teensy 4.1', 'https://www.pjrc.com/teensy/card11a_rev4_web.pdf',
+                  'confirmed', 'Pin order read from PJRC\'s card (docs/research/processor-facts.md). Row spacing 15.24 mm from PJRC\'s drawing.'),
+    # power
+    'LM2596S': P('TO-263-5_TabPin3', 'LM2596S-5.0/NOPB', 'Step-down regulator, 5 V, 3 A, 40 V input', 'https://www.ti.com/lit/ds/symlink/lm2596.pdf', mark='LM2596S'),
+    'AMS1117': P('SOT-223-3_TabPin2', 'AMS1117-3.3', 'Linear regulator, 3.3 V, 1 A', 'http://www.advanced-monolithic.com/pdf/ds1117.pdf', mark='1117-3.3'),
+    'L78M05': P('TO-252-2', 'L78M05CDT-TR', 'Linear regulator, 5 V, 0.5 A, 35 V input', 'https://www.st.com/resource/en/datasheet/l78m.pdf', mark='78M05'),
+    'SS34': P('D_SMA', 'SS34', 'Schottky diode, 40 V, 3 A', 'https://www.vishay.com/docs/88751/ss32.pdf', mark='SS34'),
+    'SMBJ28A': P('D_SMB', 'SMBJ28A', 'Transient suppressor, 28 V stand-off, 600 W', 'https://www.littelfuse.com/assetdocs/tvs-diodes-smbj-series-datasheet', 'generic', mark='28A'),
+    'SMCJ28A': P('D_SMC', 'SMCJ28A', 'Transient suppressor, 28 V stand-off, 1500 W', 'https://www.littelfuse.com/assetdocs/tvs-diodes-smcj-series-datasheet', 'generic', mark='28A'),
+    'L33': P('L_12x12mm_H6mm', 'generic 12 x 12 mm', 'Shielded inductor, 33 uH, 3 A or more', '', 'UNCONFIRMED', 'Value from the usual LM2596-5.0 circuit. The data sheet\'s selection chart has not been opened, and no maker is chosen.', mark='330'),
+    'FUSE': P('Fuse_1812_4532Metric', '1812L200/24', 'Resettable fuse, 2 A hold, 24 V, 1812', '', 'UNCONFIRMED', 'Rating chosen from the part name; the curve at cold and hot has not been read.'),
+    # switches
+    'IGBT': P('TO-252-2', 'FGD3040G2-F085', 'Ignition IGBT, 400 V self-clamped, logic-level gate, DPAK', 'https://www.onsemi.com/pdf/datasheet/fgd3040g2-f085-d.pdf', 'UNCONFIRMED',
+              'Gate 1, collector tab, emitter 3 is the usual DPAK order; clamp voltage, energy and gate threshold still to be read from the data sheet.', mark='3040G2'),
+    'MMBTA44': P('SOT-23', 'MMBTA44', 'High-voltage NPN, 400 V', 'https://diotec.com/request/datasheet/mmbta42.pdf', 'UNCONFIRMED',
+                 'The ignition IGBT may clamp a little above 400 V. With the base held low this part usually takes more than its 400 V open-base rating; confirm that figure.', mark='3D'),
+    '2N7002': P('SOT-23', '2N7002', 'N-channel MOSFET, 60 V', 'https://www.onsemi.com/pub/Collateral/NDS7002A-D.PDF', mark='702'),
+    'BSS138': P('SOT-23', 'BSS138', 'N-channel MOSFET, 50 V, on at 3.3 V', 'https://www.onsemi.com/pub/Collateral/BSS138-D.PDF', mark='SS'),
+    'BSS84': P('SOT-23', 'BSS84', 'P-channel MOSFET, 50 V', 'http://assets.nexperia.com/documents/data-sheet/BSS84.pdf', mark='SP'),
+    'AO3401A': P('SOT-23', 'AO3401A', 'P-channel MOSFET, 30 V, 4 A', 'http://www.aosmd.com/pdfs/datasheet/AO3401A.pdf', mark='X15'),
+    'AO3400A': P('SOT-23', 'AO3400A', 'N-channel MOSFET, 30 V, 5.7 A', 'http://www.aosmd.com/pdfs/datasheet/AO3400A.pdf', mark='X0'),
+    'BAV99': P('SOT-23', 'BAV99', 'Two switching diodes in series', 'https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf', mark='A7',
+               note='KiCad 9 names its pins K, A, K; its own drawing shows anode 1, cathode 2, middle 3, as the BAV99S and BAT54S do. The drawing is followed.'),
+    'VNH5019': P('ST_MultiPowerSO-30', 'VNH5019A-E', 'Full bridge for the throttle motor, 41 V', 'https://www.st.com/resource/en/datasheet/vnh5019a-e.pdf', mark='VNH5019A'),
+    # analogue
+    'INA180A1': P('SOT-23-5', 'INA180A1IDBVR', 'Current sense amplifier, 20 V/V', 'https://www.ti.com/lit/ds/symlink/ina180.pdf', mark='18A1'),
+    'TLV9064': P(T14, 'TLV9064IPWR', 'Four rail-to-rail amplifiers, 10 MHz', 'https://www.ti.com/lit/ds/symlink/tlv9064.pdf', mark='TLV9064'),
+    'LM2901': P(T14, 'LM2901PWR', 'Four comparators, open collector', 'https://www.ti.com/lit/ds/symlink/lm2901.pdf', mark='LM2901'),
+    'LM2903': P('SOIC-8_3.9x4.9mm_P1.27mm', 'LM2903DR', 'Two comparators, open collector', 'https://www.ti.com/lit/ds/symlink/lm2903.pdf', mark='LM2903'),
+    'DAC7578': P(T16, 'DAC7578SPWR', 'Eight 12-bit converters, voltage output, I2C', 'https://www.ti.com/lit/ds/symlink/dac7578.pdf', mark='DAC7578'),
+    'ADC128S102': P(T16, 'ADC128S102CIMT/NOPB', 'Eight-input 12-bit converter, 1 MSPS, SPI', 'https://www.ti.com/lit/ds/symlink/adc128s102.pdf', 'UNCONFIRMED',
+                    'Pinout taken from the KiCad symbol of the ST ADC1283, which is sold as pin-compatible. Check against the TI data sheet.', mark='128S102'),
+    # logic
+    'AHCT08': P(T14, 'SN74AHCT08PWR', 'Four AND gates, 5 V supply, 3.3 V inputs', 'https://www.ti.com/lit/ds/symlink/sn74ahct08.pdf', mark='HB08', note='Pinout of the 7408 in the KiCad library.'),
+    'LV165': P(T16, 'SN74LV165APWR', 'Parallel-in shift register', 'https://www.ti.com/lit/ds/symlink/sn74lv165a.pdf', mark='LV165A', note='Pinout of the 74HC165 in the KiCad library.'),
+    'AHC595': P(T16, 'SN74AHC595PWR', 'Shift register with output latch', 'https://www.ti.com/lit/ds/symlink/sn74ahc595.pdf', mark='HA595'),
+    'AHCT595': P(T16, 'SN74AHCT595PWR', 'Shift register with output latch, 3.3 V inputs on a 5 V supply', 'https://www.ti.com/lit/ds/symlink/sn74ahct595.pdf', mark='HB595'),
+    'HC138': P(T16, 'SN74HC138PWR', 'Three-to-eight decoder', 'https://www.ti.com/lit/ds/symlink/sn74hc138.pdf', mark='HC138'),
+    'HCT4051': P(T16, 'CD74HCT4051PWR', 'Eight-to-one analogue switch', 'https://www.ti.com/lit/ds/symlink/cd74hct4051.pdf', mark='HK4051'),
+    'AHCT1G125': P('SOT-23-5', 'SN74AHCT1G125DBVR', 'One buffer, 5 V out from 3.3 V in', 'https://www.ti.com/lit/ds/symlink/sn74ahct1g125.pdf', mark='B25'),
+    'TJA1051': P('SOIC-8_3.9x4.9mm_P1.27mm', 'TJA1051T/3', 'CAN transceiver with a 3.3 V logic supply', 'https://www.nxp.com/docs/en/data-sheet/TJA1051.pdf', mark='TJA1051/3'),
+    'RPACK4': P('R_Array_Convex_4x0603', 'CAY16 series', 'Four resistors, convex ends', 'https://www.bourns.com/docs/Product-Datasheets/CAY16.pdf', 'generic'),
+    # small things
+    'LED_RED': P('LED_0805_2012Metric', 'generic', 'LED, red, 0805', '', 'generic'), 'LED_GREEN': P('LED_0805_2012Metric', 'generic', 'LED, green, 0805', '', 'generic'),
+    'LED_AMBER': P('LED_0805_2012Metric', 'generic', 'LED, amber, 0805', '', 'generic'),
+    'CP100': P('CP_Elec_10x10.5', 'generic', 'Electrolytic capacitor, 100 uF, 50 V, 10 x 10.5 mm', '', 'generic'),
+    'CP330': P('CP_Elec_10x10.5', 'generic', 'Electrolytic capacitor, 330 uF, 16 V, low ESR, 10 x 10.5 mm', '', 'generic'),
+    'BTN': P('SW_SPST_TL3342', 'TL3342F160QG', 'Push button', 'https://www.e-switch.com/product-catalog/tact/product-lines/tl3342-series-tact-switch'),
+    'HDR2': P('PinHeader_1x02_P2.54mm_Vertical', 'generic', 'Pin header 1 x 2, 2.54 mm', '', 'generic'),
+    'HDR3': P('PinHeader_1x03_P2.54mm_Vertical', 'generic', 'Pin header 1 x 3, 2.54 mm', '', 'generic'),
+    'HDR4': P('PinHeader_1x04_P2.54mm_Vertical', 'generic', 'Pin header 1 x 4, 2.54 mm', '', 'generic'),
+    'TP': P('TestPoint_Pad_D1.5mm', '', 'Test pad', '', 'generic'),
+}
+for _n in (2, 3, 4, 6, 8, 9):
+    CAT['TB%d' % _n] = P(TB % (_n, _n), 'MKDS 1,5/%2d-5,08' % _n, 'Screw terminal, %d way, 5.08 mm' % _n, 'https://www.phoenixcontact.com/en-us/products/pcb-terminal-block-mkds-15-2-508-1715721')
+R_FP = {'0603': 'R_0603_1608Metric', '1206': 'R_1206_3216Metric', '2512': 'R_2512_6332Metric'}
+C_FP = {'100nF': ('C_0603_1608Metric', '50 V X7R'), '1nF': ('C_0603_1608Metric', '50 V C0G'), '10nF': ('C_0603_1608Metric', '50 V X7R'), '1uF': ('C_0805_2012Metric', '25 V X7R'),
+        '10uF': ('C_1206_3216Metric', '25 V X7R'), '4.7uF': ('C_1206_3216Metric', '50 V X7R'), '33nF': ('C_0603_1608Metric', '50 V X7R'), '220pF': ('C_0603_1608Metric', '50 V C0G')}
+RAILS = ('GND', '+3V3', '+5V', '+5VS', '+3V3S', 'BATT', 'VBAT', 'VGATE')
+
+
+def units(key):
+    """Which pins belong together in a part with several gates, comparators or amplifiers: {unit: {'+', '-', 'in', 'out'}}."""
+    out = {}
+    for number, name, kind, unit in PINS[key]['pins']:
+        if kind == 'power_in':
+            continue
+        u = out.setdefault(unit, {'in': []})
+        if name in ('+', '-'):
+            u[name] = number
+        elif kind == 'input':
+            u['in'].append(number)
+        else:
+            u['out'] = number
+    return out
+
+
+def supply(key):
+    """The supply pins of a part: {name: [numbers]}."""
+    out = {}
+    for number, name, kind, _unit in PINS[key]['pins']:
+        if kind == 'power_in':
+            out.setdefault(name, []).append(number)
+    return out
+
+
+_symbols = {}
+
+
+def symbol_for(key, prefix='U'):
+    """A drawn box for an IC, with the numbers, names and electrical types of the KiCad library."""
+    if key in _symbols:
+        return _symbols[key]
+    pins = PINS[key]['pins']
+    many = len(set(p[3] for p in pins)) > 2
+    left, right = [], []
+    for number, name, kind, unit in pins:
+        if many and kind != 'power_in':
+            name = ('IN%d%s' % (unit, name) if name in ('+', '-') else '%d%s' % (unit, 'IN' if kind == 'input' else 'OUT'))
+        if key == 'PICO' and name in ('GND', 'AGND'):       # KiCad marks these as supply outputs; on a carrier board they are fed
+            kind = 'passive'
+        name = name.replace('~{', '/').replace('}', '').replace('~', number)
+        (right if kind in ('output', 'power_in', 'power_out', 'open_collector', 'tri_state') else left).append((number, name, kind))
+    if not left or not right or abs(len(left) - len(right)) > 14:
+        every = left + right
+        left, right = every[:(len(every) + 1) // 2], every[(len(every) + 1) // 2:]
+    _symbols[key] = kit.box(key, prefix, left, right)
+    return _symbols[key]
+
+
+def strip(name, n, labels=None):
+    key = '%s_%d' % (name, n)
+    if key not in _symbols:
+        _symbols[key] = kit.box(key, 'J', [], [(i + 1, str(i + 1), 'passive') for i in range(n)])
+    return _symbols[key]
+
+
+THREE = {'2N7002': 'NMOS', 'BSS138': 'NMOS', 'AO3400A': 'NMOS', 'BSS84': 'PMOS', 'AO3401A': 'PMOS', 'MMBTA44': 'NPN', 'IGBT': 'IGBT', 'BAV99': 'BAV99'}
+TWO = {'SS34': 'DS', 'SMBJ28A': 'DZ', 'SMCJ28A': 'DZ', 'L33': 'L', 'FUSE': 'F', 'CP100': 'CP', 'CP330': 'CP', 'LED_RED': 'LED', 'LED_GREEN': 'LED', 'LED_AMBER': 'LED', 'BTN': 'SW'}
+
+
+class Sheet(object):
+    """A kit.Board plus what the layout needs: where a small part wants to sit, and roles to find parts by."""
+
+    def __init__(self, name, title, tagline):
+        self.b = kit.Board('coldread-' + name, title, REV, DATE, 'lumidren', NOTE)
+        self.b.name, self.b.tagline = name, tagline
+        self.b.near, self.b.claims, self.b.connectors, self.b.roles, self.b.hv = {}, [], {}, {}, set()
+        self.b.pinmap = {}
+
+    def section(self, name, note=''):
+        self.b.section(name, note)
+
+    def part(self, key, nets, near=None, value=None, ref=None, dnp=False):
+        c = CAT[key]
+        sym = THREE.get(key) or TWO.get(key)
+        if key == 'TP':
+            sym = 'TP'
+        elif not sym:
+            if key.startswith('TB') or key.startswith('HDR') or key == 'SOCKET24':
+                sym = strip({'T': 'Terminal', 'H': 'Header', 'S': 'Socket'}[key[0]], len(nets))
+            else:
+                sym = symbol_for(c['sym'] or key, 'RN' if key == 'RPACK4' else 'U')
+        p = self.b.add(sym, value or c['mpn'] or key, nets, footprint=c['fp'], mpn=c['mpn'], desc=c['desc'], dnp=dnp, ref=ref)
+        p.datasheet, p.key, p.mark = c['ds'], key, c['mark']
+        if near:
+            self.b.near[p.ref] = near
+        return p
+
+    def R(self, value, a, b, near=None, size='0603', tol='1 %', note=''):
+        p = self.b.add('R', value, {1: a, 2: b}, footprint='coldread:' + R_FP[size], mpn='generic', desc='Resistor, %s, %s, %s%s' % (value, tol, size, note))
+        p.datasheet, p.key, p.mark = '', 'R' + size, None
+        if near:
+            self.b.near[p.ref] = near
+        return p
+
+    def C(self, value, a, b, near=None):
+        fp, kind = C_FP[value]
+        p = self.b.add('C', value, {1: a, 2: b}, footprint='coldread:' + fp, mpn='generic', desc='Ceramic capacitor, %s, %s, %s' % (value, kind, fp.split('_')[1]))
+        p.datasheet, p.key, p.mark = '', 'C_' + value, None
+        if near:
+            self.b.near[p.ref] = near
+        return p
+
+    def pack(self, value, pairs, near=None):
+        """A four-resistor array: pins 1 to 4 face 8 to 5."""
+        pairs = list(pairs) + [(NC, NC)] * (4 - len(pairs))
+        nets = {}
+        for i, (a, b) in enumerate(pairs):
+            nets[i + 1], nets[8 - i] = a, b
+        return self.part('RPACK4', nets, near, value='4x ' + value)
+
+    def ic(self, key, nets, rails, near=None, value=None, decouple=True):
+        """An IC. rails: {supply pin name: net}. Every supply pin that is not ground gets 100 nF beside it."""
+        k = CAT[key]['sym'] or key
+        nets = dict((str(a), b) for a, b in nets.items())
+        caps = []
+        for name, numbers in supply(k).items():
+            for i, number in enumerate(numbers):
+                if number not in nets:
+                    nets[number] = rails.get(name, 'GND')
+                if nets[number] != 'GND' and i == 0:
+                    caps.append((number, nets[number]))
+        p = self.part(key, nets, near, value=value)
+        p.caps = []
+        if decouple:
+            for number, net in caps:
+                p.caps.append(self.C('100nF', net, 'GND', (p.ref, number)).ref)
+        return p
+
+    def led(self, colour, anode, cathode, near=None):
+        return self.part('LED_' + colour, {1: cathode, 2: anode}, near, value=colour)
+
+    def tp(self, net, name=None, near=None):
+        return self.part('TP', {1: net}, near, value=name or net.strip('+'))
+
+    def flag(self, net):
+        """Tells KiCad's rule check that a net is fed from outside or through a part it cannot see through."""
+        p = self.b.add('FLAG', 'PWR_FLAG', {1: net}, footprint='', desc='')
+        p.datasheet, p.key, p.mark = '', 'FLAG', None
+        return p
+
+    def connector(self, part, title, labels):
+        self.b.connectors[part.ref] = (title, labels)
+
+    def claim(self, sentence, test):
+        self.b.claims.append((sentence, test))
+
+
+def on(d, net):
+    """Every (part, pin number) on a net."""
+    return [(p, pin) for p in d.parts for pin, n in p.nets.items() if n == net]
+
+
+def real(d):
+    """The parts that exist on the board: not KiCad's power flags."""
+    return [p for p in d.parts if not p.ref.startswith('#')]
+
+
+def shape(d, part_sets, strip_digits):
+    """Describes groups of parts so that two groups can be compared: what, value, and where each pin goes with the group's own number taken out."""
+    out = []
+    for number, parts in part_sets:
+        out.append(sorted((p.key, p.value, tuple(sorted((pin, strip_digits(net, number)) for pin, net in p.nets.items()))) for p in parts))
+    return out
