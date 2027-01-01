@@ -8,8 +8,8 @@
 |---|---|---|
 | What it is | plays the engine, on a desk | the engine computer |
 | Size, layers | <!--n:hardware:double.width_mm:d-->166<!--/n--> x <!--n:hardware:double.height_mm:d-->124<!--/n--> mm, <!--n:hardware:double.layers:d-->4<!--/n--> | <!--n:hardware:coldread.width_mm:d-->214<!--/n--> x <!--n:hardware:coldread.height_mm:d-->168<!--/n--> mm, <!--n:hardware:coldread.layers:d-->8<!--/n--> |
-| Parts, nets | <!--n:hardware:double.parts:d-->262<!--/n-->, <!--n:hardware:double.nets:d-->253<!--/n--> | <!--n:hardware:coldread.parts:d-->617<!--/n-->, <!--n:hardware:coldread.nets:d-->484<!--/n--> |
-| Connections routed | <!--n:hardware:double.routed:d-->774<!--/n--> of <!--n:hardware:double.connections:d-->774<!--/n--> | <!--n:hardware:coldread.routed:d-->1,757<!--/n--> of <!--n:hardware:coldread.connections:d-->1,757<!--/n--> |
+| Parts, nets | <!--n:hardware:double.parts:d-->262<!--/n-->, <!--n:hardware:double.nets:d-->253<!--/n--> | <!--n:hardware:coldread.parts:d-->626<!--/n-->, <!--n:hardware:coldread.nets:d-->484<!--/n--> |
+| Connections routed | <!--n:hardware:double.routed:d-->774<!--/n--> of <!--n:hardware:double.connections:d-->774<!--/n--> | <!--n:hardware:coldread.routed:d-->1,775<!--/n--> of <!--n:hardware:coldread.connections:d-->1,775<!--/n--> |
 | Errors in the repo's own copper checker | <!--n:hardware:double.copper_errors:d-->0<!--/n--> | <!--n:hardware:coldread.copper_errors:d-->0<!--/n--> |
 | KiCad <!--n:hardware:coldread.kicad.kicad:s-->9.0.8<!--/n-->: schematic errors / board errors / unconnected | <!--n:hardware:double.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_unconnected:d-->0<!--/n--> | <!--n:hardware:coldread.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_unconnected:d-->0<!--/n--> |
 | KiCad warnings left | <!--n:hardware:double.kicad.drc_warnings:d-->1<!--/n--> | <!--n:hardware:coldread.kicad.drc_warnings:d-->1<!--/n--> |
@@ -51,7 +51,7 @@ Any injector, coil or relay may be plugged into any output, so all eighteen are 
 | 20 milliohm and a gain of 20 | 0.4 V per ampere, to a comparator and to both processors |
 | Comparator with its own 12-bit threshold | the 100 mA cut in the wire test, the current target of a coil |
 | 1 megohm divider and a second comparator | how long the flyback lasts: that is how it tells which coil fired into compression |
-| Small 400 V transistor | puts one shared 20 mA on the wire, to measure its resistance |
+| Small 500 V transistor | puts one shared 20 mA on the wire, to measure its resistance |
 
 High-voltage copper keeps 1.0 mm from everything else. Router, checker and KiCad all hold that rule.
 
@@ -82,8 +82,8 @@ The ECU was frozen before the boards were drawn. These differences are real and 
 
 | | Simulator | Board |
 |---|---|---|
-| Voltage lost across a closed switch | 0.25 V | about 1 V, an IGBT. To be read from its data sheet |
-| Clamp of an injector | 60 V | about 400 V. It closes faster |
+| Voltage lost across a closed switch | 0.25 V | 1.35 V typical at 10 A, 1.7 V at most, an IGBT |
+| Clamp of an injector | 60 V | 360 to 420 V. It closes faster |
 | Highest current threshold | 12 A | 8.25 A, where the converter ends. The ECU asks for 6 A |
 | Test current | 20 mA on all outputs at once | 20 mA on one output at a time, shared |
 | Flyback and trip times | 1 microsecond | one scan of the forty-line chain, about the same |
@@ -103,6 +103,7 @@ What that found, and what would have been built without it:
 - The pin optimiser moved a gate's pull-down to a resistor whose other end was open.
 - The feed to the throttle bridge was as thin as a signal. Every rule check passed it. It is laid by hand now, and its width is [in the report](../hardware/REPORT.md).
 - The knock rectifier's diodes were drawn backwards.
+- The makers' documents showed that the small test transistor stood 400 V where the IGBT beside it may reach 420 V, and that the chosen diode comes in a case too big for its pads. Both were replaced.
 
 ```
 python3 hardware/tools/check_all.py            # everything above except KiCad
@@ -112,7 +113,7 @@ python3 hardware/tools/kicad_check.py          # needs KiCad 9
 
 ## Before anyone orders one
 
-- [hardware/PARTS.md](../hardware/PARTS.md): <!--n:hardware:parts_status.UNCONFIRMED:d-->7<!--/n--> parts are UNCONFIRMED and <!--n:hardware:parts_status.library:d-->29<!--/n--> more rest on KiCad's library alone. Read the makers' documents.
+- [hardware/PARTS.md](../hardware/PARTS.md): <!--n:hardware:parts_status.UNCONFIRMED:d-->0<!--/n--> parts are marked UNCONFIRMED and <!--n:hardware:parts_status.library:d-->8<!--/n--> more rest on KiCad's library alone: the CAN chip, one 3.3 V regulator, the terminals and a button. Read the makers' documents.
 - Firmware for either processor does not exist yet. The ARM build is pending.
 - Heat is not calculated. Nor is the current a plane carries near the output blocks.
 - Press B in KiCad to fill the zones. The files are written without them.

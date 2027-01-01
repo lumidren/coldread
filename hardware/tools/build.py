@@ -129,7 +129,7 @@ def parts_page(made):
                 used.setdefault(key, {}).setdefault(board.name, []).extend(ps)
     o = ['# Parts', '', 'Written by `hardware/tools/build.py` from `hardware/tools/design.py`. Do not edit by hand.', '',
          '- **confirmed**: the pinout was read from the maker\'s own document.',
-         '- **library**: pinout and footprint are those of the KiCad 9 library. The maker\'s document named here could not be reached from where this was built, and has not been read.',
+         '- **library**: pinout and footprint are those of the KiCad 9 library. The maker\'s document named here has not been read.',
          '- **generic**: any part of this value, size and rating.',
          '- **UNCONFIRMED**: something must be checked before anything is ordered. The note says what.', '',
          'Every footprint is a KiCad 9 library file, copied unchanged into `hardware/coldread.pretty`.', '', '| Part | What | On | Status | Note |', '|---|---|---|---|---|']
@@ -137,7 +137,7 @@ def parts_page(made):
         c = D.CAT[key]
         name = '[%s](%s)' % (c['mpn'], c['ds']) if c['ds'] else c['mpn']
         o.append('| %s | %s | %s | %s | %s |' % (name, c['desc'], ', '.join('%s %d' % (b.upper(), len(ps)) for b, ps in on.items()), '**UNCONFIRMED**' if c['status'] == 'UNCONFIRMED' else c['status'], c['note']))
-    state = {}
+    state = {'confirmed': [], 'library': [], 'generic': [], 'UNCONFIRMED': []}
     for key in used:
         state.setdefault(D.CAT[key]['status'], []).append(key)
     return '\n'.join(o + ['']), dict((k, len(v)) for k, v in state.items())

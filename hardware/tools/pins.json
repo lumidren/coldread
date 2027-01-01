@@ -1273,30 +1273,6 @@
     ]
    ]
   },
-  "MMBTA44": {
-   "datasheet": "https://diotec.com/request/datasheet/mmbta42.pdf",
-   "kicad": "Transistor_BJT:MMBTA44",
-   "pins": [
-    [
-     "1",
-     "B",
-     "input",
-     1
-    ],
-    [
-     "2",
-     "E",
-     "passive",
-     1
-    ],
-    [
-     "3",
-     "C",
-     "passive",
-     1
-    ]
-   ]
-  },
   "PICO": {
    "datasheet": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
    "kicad": "MCU_Module:RaspberryPi_Pico",

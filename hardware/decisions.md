@@ -4,11 +4,11 @@ Newest at the bottom. The boards were designed from nothing on 1 January 2027; e
 
 ## H1. Pinouts and footprints come from KiCad's library, not from memory
 
-`hardware/tools/from_kicad.py` copies them out of a KiCad 9.0.8 install. Makers' websites were blocked where this was done, so most parts are marked *library*: right as far as KiCad is right. `hardware/PARTS.md` lists what is left to confirm, with links. One error was found that way: KiCad names the pins of the BAV99 K, A, K, while its own drawing shows anode, cathode, middle. The drawing is followed.
+`hardware/tools/from_kicad.py` copies them out of a KiCad 9.0.8 install. Makers' websites were blocked at first. Most have been read since (H16). A part still marked *library* is right as far as KiCad is right. `hardware/PARTS.md` lists what is left to confirm, with links. One error was found that way: KiCad names the pins of the BAV99 K, A, K, while its own drawing shows anode, cathode, middle. The drawing is followed.
 
 ## H2. Every output is a 400 V ignition IGBT
 
-The simulator clamps an open output at 60 V, but only for injectors and solenoids; its coils fly as high as their spark needs. A real 60 V clamp would stop a coil from ever sparking, and any load can be on any output. So all eighteen are the same self-clamped ignition IGBT. What this costs: about a volt is lost across a closed switch where the simulator assumes 0.25 V, so injectors open a little later and the measured inductance reads a little low. The ECU is frozen and does not know this. It must be measured before the first real start.
+The simulator clamps an open output at 60 V, but only for injectors and solenoids; its coils fly as high as their spark needs. A real 60 V clamp would stop a coil from ever sparking, and any load can be on any output. So all eighteen are the same self-clamped ignition IGBT. What this costs: 1.35 V (typical, at 10 A) is lost across a closed switch where the simulator assumes 0.25 V, so injectors open a little later and the measured inductance reads a little low. The ECU is frozen and does not know this. It must be measured before the first real start.
 
 ## H3. High-voltage copper keeps 1.0 mm from everything
 
@@ -48,7 +48,7 @@ A design rule check knows distances, not amperes. `board.power` lists the paths 
 
 ## H12. One 20 mA sink for eighteen outputs
 
-The simulator gives every output its own. On the board one precise sink is shared through eighteen small 400 V transistors, and the firmware must walk through the outputs one at a time inside the 10 ms the ECU allows. One good sink beats eighteen poor ones.
+The simulator gives every output its own. On the board one precise sink is shared through eighteen small 500 V transistors, and the firmware must walk through the outputs one at a time inside the 10 ms the ECU allows. One good sink beats eighteen poor ones.
 
 ## H13. The mixture sensor has an outside controller
 
@@ -61,3 +61,18 @@ Two 510 k resistors of size 1206 share the flyback. A usual 1206 is rated near 2
 ## H15. What KiCad still says
 
 One warning on each board: its copy of the Pico footprint differs from the library. The writer leaves out the drawing's groups. The pads are compared one by one when the file is read back.
+
+## H16. What the makers' documents changed
+
+They could be opened after the boards were first finished. Changed because of them:
+
+- Test transistor: MMBTA44 (400 V) to FMMT459 (500 V). The IGBT's clamp can reach 420 V.
+- IGBT: FGD3040G2, whose document could not be opened, to STGD18N40LZT4, whose document could. Same pins. It has 1.6 k and 16 k inside its gate, so the resistors outside became 330 ohm and 100 k.
+- Diode: SS34 (SMC case) to B340A (SMA case, as the pads are).
+- Main fuse: 2 A at 24 V to 1.1 A at 33 V. Bourns' 2 A part of this size stops at 16 V. It feeds the board's logic, the relay coil and the 12 V sensor terminal, not the outputs.
+- Comparators: LM2901 to LM2901B, for an offset of 3.5 mV instead of 15 mV.
+- 1 uF added beside the analogue supply of each converter, as its maker asks.
+
+Confirmed unchanged: the AND chips take 3.3 V on their inputs with no supply and do not feed on it. The gate lock depends on that.
+
+Not settled: the suppressor on the 12 V input starts to conduct above 28 V and its clamp voltage has not been read. The safety core's regulator stands 35 V. Use a bench supply, not a car's alternator.

@@ -5237,7 +5237,7 @@
       (uuid "a8ab953c-20d8-5ae5-b7ce-3ccf31dca8e0")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "LM2901PWR"
+    (property "Value" "LM2901BIPWR"
       (at 0 3.45 90)
       (layer "F.Fab")
       (effects
@@ -5613,7 +5613,7 @@
       (uuid "7ed5c5c2-a121-5063-b715-ee8bf0d20658")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "LM2901PWR"
+    (property "Value" "LM2901BIPWR"
       (at 0 3.45 90)
       (layer "F.Fab")
       (effects
@@ -5989,7 +5989,7 @@
       (uuid "c823d1df-7fe7-5327-9e64-22cbe694b553")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "LM2901PWR"
+    (property "Value" "LM2901BIPWR"
       (at 0 3.45 90)
       (layer "F.Fab")
       (effects
@@ -6365,7 +6365,7 @@
       (uuid "25510a16-410d-5d21-b2a8-162418ed8a4b")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "LM2901PWR"
+    (property "Value" "LM2901BIPWR"
       (at 0 3.45 90)
       (layer "F.Fab")
       (effects
@@ -6741,7 +6741,7 @@
       (uuid "e207dee4-54d8-59a4-956e-e72313b68986")
       (effects
         (font (size 0.8 0.8) (thickness 0.14))))
-    (property "Value" "LM2901PWR"
+    (property "Value" "LM2901BIPWR"
       (at 0 3.45 90)
       (layer "F.Fab")
       (effects
@@ -7755,7 +7755,7 @@
       (layer "F.Fab")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "1812L200/24"
+    (property "Value" "MF-MSMF110/33X"
       (at 0 2.65 180)
       (layer "F.Fab")
       (effects
@@ -7981,7 +7981,7 @@
       (uuid "75d5497d-e420-5b69-a321-3dc01885a370")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "SS34"
+    (property "Value" "B340A-13-F"
       (at 0 2.6 0)
       (layer "F.Fab")
       (uuid "1edd236f-a4e4-5471-aaf5-0457161533b5")
@@ -10116,7 +10116,7 @@
       (uuid "c3745c67-c379-5277-94bd-004ceac45fb0")
       (effects
         (font (size 1 1) (thickness 0.15))))
-    (property "Value" "SS34"
+    (property "Value" "B340A-13-F"
       (at 0 2.6 180)
       (layer "F.Fab")
       (uuid "2295cfd7-b399-50e7-b188-b04dce91fdf2")

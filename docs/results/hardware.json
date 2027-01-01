@@ -2,7 +2,7 @@
  "coldread": {
   "claims": 12,
   "claims_held": 12,
-  "connections": 1757,
+  "connections": 1775,
   "copper_errors": 0,
   "height_mm": 168.0,
   "kicad": {
@@ -19,17 +19,17 @@
   "lines": 74,
   "nets": 484,
   "open": 0,
-  "parts": 617,
-  "pins": 2300,
-  "placed_smd": 587,
+  "parts": 626,
+  "pins": 2318,
+  "placed_smd": 596,
   "power_paths": 48,
   "power_paths_ok": 48,
   "problems": 0,
-  "routed": 1757,
+  "routed": 1775,
   "smallest_clearance_mm": 0.2,
   "smallest_high_voltage_mm": 1.0,
-  "track_m": 26.07,
-  "vias": 2447,
+  "track_m": 26.08,
+  "vias": 2446,
   "width_mm": 214.0
  },
  "command": "python3 hardware/tools/build.py",
@@ -67,9 +67,9 @@
   "width_mm": 166.0
  },
  "parts_status": {
-  "UNCONFIRMED": 7,
-  "confirmed": 2,
-  "generic": 9,
-  "library": 29
+  "UNCONFIRMED": 0,
+  "confirmed": 29,
+  "generic": 10,
+  "library": 8
  }
 }

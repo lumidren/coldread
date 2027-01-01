@@ -24,7 +24,7 @@ SYMBOLS = {
     'LV165': '74xx:74HC165', 'AHC595': '74xx:74AHC595', 'AHCT595': '74xx:74AHCT595', 'HC138': '74xx:74HC138', 'HCT4051': '74xx:74HCT4051',
     'DAC7578': 'Analog_DAC:DAC7578xPW', 'ADC128S102': 'Analog_ADC:ADC1283', 'TJA1051': 'Interface_CAN_LIN:TJA1051T-3',
     'VNH5019': 'Driver_Motor:VNH5019A-E', 'LM2596S': 'Regulator_Switching:LM2596S-5', 'AMS1117': 'Regulator_Linear:AMS1117-3.3',
-    'L78M05': 'Regulator_Linear:LM78M05_TO252', 'TLV9064': 'Amplifier_Operational:TLV9064', 'MMBTA44': 'Transistor_BJT:MMBTA44',
+    'L78M05': 'Regulator_Linear:LM78M05_TO252', 'TLV9064': 'Amplifier_Operational:TLV9064',
     'BSS84': 'Transistor_FET:BSS84', '2N7002': 'Transistor_FET:2N7002', 'AO3401A': 'Transistor_FET:AO3401A', 'AO3400A': 'Transistor_FET:AO3400A',
     'BSS138': 'Transistor_FET:BSS138', 'BAV99': 'Diode:BAV99', 'AHCT1G125': '74xGxx:74AHCT1G125', 'PICO': 'MCU_Module:RaspberryPi_Pico',
     'RPACK4': 'Device:R_Pack04', 'IGBT': 'Device:Q_NIGBT_GCE',

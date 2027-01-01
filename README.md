@@ -256,8 +256,8 @@ Eighteen identical outputs, because anything may be plugged into any of them. Tw
 |---|---|---|
 | What it is | plays the engine, on a desk | the engine computer |
 | Size, layers | <!--n:hardware:double.width_mm:d-->166<!--/n--> x <!--n:hardware:double.height_mm:d-->124<!--/n--> mm, <!--n:hardware:double.layers:d-->4<!--/n--> | <!--n:hardware:coldread.width_mm:d-->214<!--/n--> x <!--n:hardware:coldread.height_mm:d-->168<!--/n--> mm, <!--n:hardware:coldread.layers:d-->8<!--/n--> |
-| Parts, nets | <!--n:hardware:double.parts:d-->262<!--/n-->, <!--n:hardware:double.nets:d-->253<!--/n--> | <!--n:hardware:coldread.parts:d-->617<!--/n-->, <!--n:hardware:coldread.nets:d-->484<!--/n--> |
-| Connections routed | <!--n:hardware:double.routed:d-->774<!--/n--> of <!--n:hardware:double.connections:d-->774<!--/n--> | <!--n:hardware:coldread.routed:d-->1,757<!--/n--> of <!--n:hardware:coldread.connections:d-->1,757<!--/n--> |
+| Parts, nets | <!--n:hardware:double.parts:d-->262<!--/n-->, <!--n:hardware:double.nets:d-->253<!--/n--> | <!--n:hardware:coldread.parts:d-->626<!--/n-->, <!--n:hardware:coldread.nets:d-->484<!--/n--> |
+| Connections routed | <!--n:hardware:double.routed:d-->774<!--/n--> of <!--n:hardware:double.connections:d-->774<!--/n--> | <!--n:hardware:coldread.routed:d-->1,775<!--/n--> of <!--n:hardware:coldread.connections:d-->1,775<!--/n--> |
 | Errors in the repo's own copper checker | <!--n:hardware:double.copper_errors:d-->0<!--/n--> | <!--n:hardware:coldread.copper_errors:d-->0<!--/n--> |
 | KiCad <!--n:hardware:coldread.kicad.kicad:s-->9.0.8<!--/n-->: schematic errors / board errors / unconnected | <!--n:hardware:double.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:double.kicad.drc_unconnected:d-->0<!--/n--> | <!--n:hardware:coldread.kicad.erc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_errors:d-->0<!--/n--> / <!--n:hardware:coldread.kicad.drc_unconnected:d-->0<!--/n--> |
 | KiCad warnings left | <!--n:hardware:double.kicad.drc_warnings:d-->1<!--/n--> | <!--n:hardware:coldread.kicad.drc_warnings:d-->1<!--/n--> |
@@ -274,12 +274,12 @@ DOUBLE plays the engine on a desk. It can be twelve sensors of any kind, on any 
 
 ![DOUBLE, the rig that plays the engine, rendered from its routed layout](docs/img/double-hero.jpg)
 
-The checks are tested too: a script sabotages each board, one way at a time, and every break must be noticed. That is how a throttle feed drawn as thin as a signal was caught after every rule check had passed it. <!--n:hardware:parts_status.UNCONFIRMED:d-->7<!--/n--> parts are still marked UNCONFIRMED. The circuits, the differences from the simulator, and what is missing: [docs/hardware.md](docs/hardware.md).
+The checks are tested too: a script sabotages each board, one way at a time, and every break must be noticed. That is how a throttle feed drawn as thin as a signal was caught after every rule check had passed it. Most parts were checked against their makers' documents, which caught two wrong ones; <!--n:hardware:parts_status.library:d-->8<!--/n--> rest on KiCad's library alone. The circuits, the differences from the simulator, and what is missing: [docs/hardware.md](docs/hardware.md).
 
 ## Limits
 
 - Simulated engines only. Nothing has run a real one.
-- The boards exist as files. None has been built, and some parts are unconfirmed.
+- The boards exist as files. None has been built, and a few parts are not confirmed by their makers' documents.
 - There is no firmware for the real chips yet. The ARM build and real chip timing are pending.
 - A bench research design. Not for road use. Not emissions certified.
 - Physical outputs are disabled by default and need a bench-enable link.

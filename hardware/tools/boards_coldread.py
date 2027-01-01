@@ -52,12 +52,12 @@ def design():
     j1 = s.part('TB2', {1: 'VIN', 2: 'GND'})
     s.connector(j1, 'Logic supply, 12 V', ['12V', 'GND'])
     f1 = s.part('FUSE', {1: 'VIN', 2: 'VFUSE'})
-    d1 = s.part('SS34', {1: 'VBAT', 2: 'VFUSE'})
+    d1 = s.part('B340A', {1: 'VBAT', 2: 'VFUSE'})
     t1 = s.part('SMCJ28A', {1: 'VFUSE', 2: 'GND'})
     cb = s.part('CP100', {1: 'VBAT', 2: 'GND'}, value='100u 50V')
     u1 = s.part('LM2596S', {1: 'VBAT', 2: 'SW', 3: 'GND', 4: '+5V', 5: 'GND'})
     ci = s.C('4.7uF', 'VBAT', 'GND', (u1.ref, '1'))
-    d2 = s.part('SS34', {1: 'SW', 2: 'GND'})
+    d2 = s.part('B340A', {1: 'SW', 2: 'GND'})
     l1 = s.part('L33', {1: 'SW', 2: '+5V'}, value='33uH')
     co = s.part('CP330', {1: '+5V', 2: 'GND'}, value='330u 16V')
     co2 = s.C('10uF', '+5V', 'GND', (l1.ref, '2'))
@@ -87,7 +87,7 @@ def design():
     name = lambda x: {'GND': 'GND', 'VIN': 'VTEENSY', '3V3': NC}.get(x) if isinstance(x, str) else TEENSY_FIXED.get(x) or free[x]      # noqa: E731
     jl = s.part('SOCKET24', dict((i + 1, name(x)) for i, x in enumerate(TEENSY_L)), value='Teensy 4.1 left')
     jr = s.part('SOCKET24', dict((i + 1, name(x)) for i, x in enumerate(TEENSY_R)), value='Teensy 4.1 right')
-    dt = s.part('SS34', {1: 'VTEENSY', 2: '+5V'})
+    dt = s.part('B340A', {1: 'VTEENSY', 2: '+5V'})
     r.update(tl=jl.ref, tr=jr.ref, d_teensy=dt.ref, c_teensy=s.C('10uF', 'VTEENSY', 'GND', (jr.ref, '1')).ref)
     b.module_pins = {jl.ref: [(str(i + 1), 'Teensy %s' % x) for i, x in enumerate(TEENSY_L)], jr.ref: [(str(i + 1), 'Teensy %s' % x) for i, x in enumerate(TEENSY_R)]}
     b.module_names = {jl.ref: 'Teensy 4.1, left row from the USB end', jr.ref: 'Teensy 4.1, right row from the USB end'}
@@ -102,7 +102,7 @@ def design():
     nets[36] = '+3V3S'
     pico = s.part('PICO2', nets)
     b.pinmap = gpio
-    ds = s.part('SS34', {1: 'VSYS', 2: '+5VS'})
+    ds = s.part('B340A', {1: 'VSYS', 2: '+5VS'})
     r.update(pico=pico.ref, d_pico=ds.ref, c_pico=[s.C('10uF', 'VSYS', 'GND', (pico.ref, '39')).ref, s.C('10uF', '+3V3S', 'GND', (pico.ref, '36')).ref])
     r['link'] = [s.R('330R', 'T_TX', 'S_RX').ref, s.R('330R', 'S_TX', 'T_RX').ref, s.R('330R', 'HB_T', 'HB_S').ref]
     l1_, l2_ = s.led('GREEN', 'LS1A', 'GND'), s.led('RED', 'LS2A', 'GND')
@@ -140,9 +140,9 @@ def design():
         rs = s.R('20m', 'E' + k, 'GND', size='2512')
         u = s.ic('INA180A1', {1: 'RAW' + k, 2: 'GND', 3: 'E' + k, 4: 'GND', 5: '+5V'}, {'GND': 'GND', 'V+': '+5V'})
         ri, cf = s.R('1k', 'RAW' + k, 'I' + k), s.C('1nF', 'I' + k, 'GND')
-        rg, rp = s.R('1k', 'G' + k, 'GATE' + k), s.R('10k', 'GATE' + k, 'GND')
+        rg, rp = s.R('330R', 'G' + k, 'GATE' + k), s.R('100k', 'GATE' + k, 'GND')      # the IGBT has 1.6 k and 16 k of its own inside
         h1, h2, h3 = s.R('510k', 'OUT' + k, 'OM' + k, size='1206'), s.R('510k', 'OM' + k, 'V' + k, size='1206'), s.R('39k', 'V' + k, 'GND')
-        qs = s.part('MMBTA44', {1: 'B' + k, 2: 'SINK', 3: 'OUT' + k})
+        qs = s.part('FMMT459', {1: 'B' + k, 2: 'SINK', 3: 'OUT' + k})
         rb = s.R('1k', 'SK' + k, 'B' + k)
         r['ch'][n] = dict(q=q.ref, rs=rs.ref, u=u.ref, uc=u.caps[0], ri=ri.ref, cf=cf.ref, rg=rg.ref, rp=rp.ref, h1=h1.ref, h2=h2.ref, h3=h3.ref, qs=qs.ref, rb=rb.ref)
 
@@ -219,11 +219,13 @@ def design():
         nets = {1: 'CS%d' % (k + 1), 14: 'MOSI', 15: 'MISO', 16: 'SCK'}
         nets.update(dict(zip(ADC_IN, want[8 * k:8 * k + 8])))
         r['adc_t'].append(s.ic('ADC128S102', nets, {'AVCC': '+5V', 'DVCC': '+3V3', 'AGND': 'GND', 'DGND': 'GND'}).ref)
+        s.C('1uF', '+5V', 'GND', (r['adc_t'][-1], '2'))
     want = ['I%d' % n for n in CH] + ['ANF%d' % n for n in range(1, N_AN + 1)] + ['KN1', 'KN2']
     for k in range(4):
         nets = {1: 'SCS%d' % (k + 1), 14: 'SMOSI', 15: 'SMISO', 16: 'SSCK'}
         nets.update(dict(zip(ADC_IN, want[8 * k:8 * k + 8])))
         r['adc_s'].append(s.ic('ADC128S102', nets, {'AVCC': '+5VS', 'DVCC': '+3V3S', 'AGND': 'GND', 'DGND': 'GND'}).ref)
+        s.C('1uF', '+5VS', 'GND', (r['adc_s'][-1], '2'))
     dec = s.ic('HC138', {1: 'CSA0', 2: 'CSA1', 3: 'CSA2', 4: 'CS_EN', 5: 'GND', 6: '+3V3', 15: 'CS1', 14: 'CS2', 13: 'CS3', 12: 'CS4', 11: 'CS5', 10: 'LAT', 9: NC, 7: NC}, {'VCC': '+3V3'})
     r['dec'] = dec.ref
     r['cs_pu'] = s.R('10k', '+3V3', 'CS_EN', (dec.ref, '4')).ref
@@ -314,7 +316,7 @@ def design():
     je = s.part('TB2', {1: 'MOTP', 2: 'MOTN'})
     s.connector(je, 'Throttle motor', ['MOT+', 'MOT-'])
     qr = s.part('AO3400A', {1: 'RLY_ON', 2: 'GND', 3: 'RLY'})
-    dq = s.part('SS34', {1: 'VBAT', 2: 'RLY'})
+    dq = s.part('B340A', {1: 'VBAT', 2: 'RLY'})
     jq = s.part('TB2', {1: 'VBAT', 2: 'RLY'})
     s.connector(jq, 'Main relay coil', ['12V', 'RLY'])
     r.update(j_etb=je.ref, relay=[qr.ref, dq.ref, jq.ref, s.R('10k', 'RLY_ON', 'GND', (qr.ref, '1')).ref])
@@ -432,7 +434,7 @@ def claims(s):
 
     def high_voltage(b):
         for n in CH:
-            if keys(b, 'OUT%d' % n) != ['IGBT', 'MMBTA44', 'R1206', 'TB6'] or keys(b, 'OM%d' % n) != ['R1206', 'R1206']:
+            if keys(b, 'OUT%d' % n) != ['FMMT459', 'IGBT', 'R1206', 'TB6'] or keys(b, 'OM%d' % n) != ['R1206', 'R1206']:
                 return False
         return True
 

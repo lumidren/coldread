@@ -27,6 +27,6 @@ Change a board only in `hardware/tools/boards_*.py`, never in KiCad. Without KiC
 
 ## Next
 
-1. Read the makers' documents for every part marked UNCONFIRMED or library in [PARTS.md](PARTS.md). Write the result into `design.py`.
+1. Read the makers' documents for the parts still marked library in [PARTS.md](PARTS.md): TJA1051, AMS1117, the screw terminals and the button. Choose makers for the generic ones. Write the result into `design.py`.
 2. Calculate heat in the IGBTs, the shunts and the regulators, and the current in the planes near the outputs.
 3. Firmware for the Pico of DOUBLE, from [PINOUT.md](PINOUT.md).
