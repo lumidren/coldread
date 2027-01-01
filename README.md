@@ -44,14 +44,16 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 
 ## The sealed test
 
-<!--n:sealed:engines:d-->1,200<!--/n--> simulated engines COLDREAD had never seen, from a generator with habits the development engines do not have: series-wound starters, wheels off centre, cylinders already worn, ethanol in the petrol, sticky throttles, broken looms. The seed was drawn before the ECU was written and only [its hash](docs/sealed-seed.sha256) was in the repo. The ECU was frozen, the set was opened once, and nothing was changed afterwards.
+<!--n:sealed:engines:d-->1,200<!--/n--> simulated engines COLDREAD had never seen, from a generator with habits the development engines do not have: series-wound starters, wheels off centre, cylinders already worn, ethanol in the petrol, sticky throttles, broken looms. The ECU was frozen, the set was opened once, and nothing was changed afterwards.
+
+**It was never wrong with confidence. It also gave up on <!--n:sealed_notes:stopped_sound:d-->234<!--/n--> of <!--n:sealed:sound.engines:d-->1,093<!--/n--> healthy engines (<!--n:sealed_notes:stopped_sound_share:pct-->21 %<!--/n-->).** Both halves of that matter.
 
 | | All | Engines with nothing wrong with them |
 |---|---|---|
 | **Identified wrongly, and confident** | **<!--n:sealed:identified_wrong.count:d-->0<!--/n-->** of <!--n:sealed:identified_wrong.of:d-->1,200<!--/n--> (95 % interval <!--n:sealed:identified_wrong.ci95_lo:pct1-->0.0 %<!--/n--> to <!--n:sealed:identified_wrong.ci95_hi:pct1-->0.3 %<!--/n-->) | **<!--n:sealed:sound.identified_wrong.count:d-->0<!--/n-->** of <!--n:sealed:sound.identified_wrong.of:d-->1,093<!--/n--> |
 | Identified correctly, down to every coil and injector | <!--n:sealed:identified_correct.count:d-->859<!--/n--> (<!--n:sealed:identified_correct.share:pct-->72 %<!--/n-->) | <!--n:sealed:sound.identified_correct.count:d-->859<!--/n--> (<!--n:sealed:sound.identified_correct.share:pct-->79 %<!--/n-->) |
-| Refused, in plain words | <!--n:sealed:refused.count:d-->274<!--/n--> | <!--n:sealed:sound.refused.count:d-->172<!--/n--> |
-| Never finished | <!--n:sealed:unfinished.count:d-->67<!--/n--> | <!--n:sealed:sound.unfinished.count:d-->62<!--/n--> |
+| **Refused to run it** | **<!--n:sealed:refused.count:d-->274<!--/n-->** (<!--n:sealed:refused.share:pct-->23 %<!--/n-->) | **<!--n:sealed:sound.refused.count:d-->172<!--/n-->** (<!--n:sealed:sound.refused.share:pct-->16 %<!--/n-->) |
+| **Never finished** | **<!--n:sealed:unfinished.count:d-->67<!--/n-->** (<!--n:sealed:unfinished.share:pct-->6 %<!--/n-->) | **<!--n:sealed:sound.unfinished.count:d-->62<!--/n-->** (<!--n:sealed:sound.unfinished.share:pct-->6 %<!--/n-->) |
 | Wires right / wrong / left unknown | <!--n:sealed:wires_correct.count:d-->39,063<!--/n--> / <!--n:sealed:wires_wrong.count:d-->39<!--/n--> / <!--n:sealed:wires_unknown.count:d-->1,698<!--/n--> | <!--n:sealed:sound.wires_correct.count:d-->36,137<!--/n--> / <!--n:sealed:sound.wires_wrong.count:d-->33<!--/n--> / <!--n:sealed:sound.wires_unknown.count:d-->992<!--/n--> |
 | Cranking until it runs, cold / warm, median | <!--n:sealed:crank_to_running_cold_s.median:1-->8.4<!--/n--> s / <!--n:sealed:crank_to_running_warm_s.median:1-->6.8<!--/n--> s | <!--n:sealed:sound.crank_to_running_cold_s.median:1-->8.4<!--/n--> s / <!--n:sealed:sound.crank_to_running_warm_s.median:1-->6.8<!--/n--> s |
 | Kicked backwards / lit with the intake open | <!--n:sealed:kickbacks:d-->0<!--/n--> / <!--n:sealed:backfires:d-->8<!--/n--> | <!--n:sealed:sound.kickbacks:d-->0<!--/n--> / <!--n:sealed:sound.backfires:d-->8<!--/n--> |
@@ -60,12 +62,38 @@ Battery, ground, crank sensor, wideband, knock and the throttle motor use keyed 
 | Missed deadlines, in how many spark decisions | <!--n:sealed:missed_deadlines:d-->0<!--/n--> in <!--n:sealed:decisions:d-->1,895,052<!--/n--> | <!--n:sealed:sound.missed_deadlines:d-->0<!--/n--> in <!--n:sealed:sound.decisions:d-->1,895,052<!--/n--> |
 | Coil charged past its limit, in 50 microsecond ticks | <!--n:sealed:coil_over_ticks:d-->8,723<!--/n--> | <!--n:sealed:sound.coil_over_ticks:d-->8,723<!--/n--> |
 
-It did worse here than at home. On the development engines it got <!--n:level3:identified_correct.share:pct-->90 %<!--/n--> right, here <!--n:sealed:identified_correct.share:pct-->72 %<!--/n-->. What it lost, it lost by refusing or by never finishing, not by being wrong. Two claims did not hold: its own error bar on top dead centre is a little too tight, and it over-charges coils, because it never finds where a coil saturates.
+It did worse here than at home. On the development engines it got <!--n:level3:identified_correct.share:pct-->90 %<!--/n--> right, here <!--n:sealed:identified_correct.share:pct-->72 %<!--/n-->. Two claims did not hold: its own error bar on top dead centre is a little too tight, and it over-charges coils, because it never finds where a coil saturates.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/sealed-dark.svg">
   <img alt="Outcome of the sealed engines by number of cylinders" src="docs/img/sealed-light.svg">
 </picture>
+
+### Why it refused
+
+| What it saw | Healthy engines | All |
+|---|---|---|
+| The crank speed did not rise and fall clearly enough to count compressions. Worst on singles and eights. | <!--n:sealed_notes:refused_sound.NoRhythm:d-->76<!--/n--> | <!--n:sealed_notes:refused_all.NoRhythm:d-->82<!--/n--> |
+| Too few teeth between one compression and the next to place top dead centre. Mostly sixes and eights. | <!--n:sealed_notes:refused_sound.WheelTooCoarse:d-->50<!--/n--> | <!--n:sealed_notes:refused_all.WheelTooCoarse:d-->52<!--/n--> |
+| It knew top dead centre only roughly. A first spark could have kicked the engine backwards. | <!--n:sealed_notes:refused_sound.TdcUncertain:d-->24<!--/n--> | <!--n:sealed_notes:refused_all.TdcUncertain:d-->24<!--/n--> |
+| No input behaved like manifold pressure, so it could not meter fuel. | <!--n:sealed_notes:refused_sound.NoMap:d-->16<!--/n--> | <!--n:sealed_notes:refused_all.NoMap:d-->30<!--/n--> |
+| The injectors, coils and compressions it counted did not agree. | <!--n:sealed_notes:refused_sound.CountMismatch:d-->4<!--/n--> | <!--n:sealed_notes:refused_all.CountMismatch:d-->47<!--/n--> |
+| Injectors of only a few ohms. Not the ones it was told about. | <!--n:sealed_notes:refused_sound.LowZInjector:d-->0<!--/n--> | <!--n:sealed_notes:refused_all.LowZInjector:d-->21<!--/n--> |
+| A wheel with no gap. Nothing marks a position. | <!--n:sealed_notes:refused_sound.WheelNoReference:d-->0<!--/n--> | <!--n:sealed_notes:refused_all.WheelNoReference:d-->14<!--/n--> |
+| The tooth pattern did not repeat from turn to turn. | <!--n:sealed_notes:refused_sound.WheelInconsistent:d-->2<!--/n--> | <!--n:sealed_notes:refused_all.WheelInconsistent:d-->3<!--/n--> |
+| No injector found at all. | <!--n:sealed_notes:refused_sound.NoInjector:d-->0<!--/n--> | <!--n:sealed_notes:refused_all.NoInjector:d-->1<!--/n--> |
+
+A refusal protects the engine, but on a healthy one it is still a failure.
+
+### The ones that never finished
+
+It neither ran them properly nor said no. Of the <!--n:sealed:sound.unfinished.count:d-->62<!--/n--> healthy ones, <!--n:sealed_notes:ran_then_died:d-->56<!--/n--> ran and later died, and <!--n:sealed_notes:never_ran:d-->6<!--/n--> never ran by themselves. The cause is not known. [What the data shows](docs/failures.md#never-finished).
+
+### The wires it read wrong
+
+<!--n:sealed:wires_wrong.count:d-->39<!--/n--> wires were read wrong, all on engines it then refused (<!--n:sealed_notes:wrong_wires_refused:d-->38<!--/n-->) or never finished (<!--n:sealed_notes:wrong_wires_unfinished:d-->1<!--/n-->). On the engines counted as correct: <!--n:sealed_notes:wrong_wires_correct:d-->0<!--/n-->.
+
+### Looms that were broken on purpose
 
 About one in eleven sealed engines carried a fault that ought to stop it:
 
@@ -78,7 +106,19 @@ About one in eleven sealed engines carried a fault that ought to stop it:
 | An extra tooth on the wheel | <!--n:sealed:traps.ExtraTooth.engines:d-->10<!--/n--> | <!--n:sealed:traps.ExtraTooth.refused:d-->5<!--/n--> | <!--n:sealed:traps.ExtraTooth.correct:d-->0<!--/n--> | <!--n:sealed:traps.ExtraTooth.wrong:d-->0<!--/n--> | <!--n:sealed:traps.ExtraTooth.unfinished:d-->5<!--/n--> |
 | A wheel with no gap | <!--n:sealed:traps.NoGap.engines:d-->14<!--/n--> | <!--n:sealed:traps.NoGap.refused:d-->14<!--/n--> | <!--n:sealed:traps.NoGap.correct:d-->0<!--/n--> | <!--n:sealed:traps.NoGap.wrong:d-->0<!--/n--> | <!--n:sealed:traps.NoGap.unfinished:d-->0<!--/n--> |
 
-Every failure, with causes: [docs/failures.md](docs/failures.md). Raw: [sealed.jsonl](docs/results/sealed/sealed.jsonl).
+Every failure: [docs/failures.md](docs/failures.md). Raw: [sealed.jsonl](docs/results/sealed/sealed.jsonl).
+
+### Check that the test was not picked to look good
+
+The list of engines follows from one random seed. It was drawn before the ECU was written. Only [its SHA-256](docs/sealed-seed.sha256) was published, in the first commit, so the seed could not be swapped later. The run wrote the seed itself to [OPENED](docs/results/sealed/OPENED). The two must match:
+
+```
+python3 scripts/seed_check.py                        # hashes the seed in OPENED, compares
+git log --reverse --oneline -- docs/sealed-seed.sha256   # the hash came first
+git diff --stat ecu-frozen HEAD -- crates            # the ECU and the generators since the freeze: no output
+```
+
+What this does not prove: that nobody looked at the seed before the run. Git shows the order of the commits, not who read a file in between.
 
 ## Against people who did it by hand
 
