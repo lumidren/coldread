@@ -15,22 +15,13 @@ PY="py -3.12"
 command -v py >/dev/null 2>&1 || PY="python3"
 step() { printf '\n== %s\n' "$1"; }
 
-step "sealed seed: hash is recorded, seed is not in the repo"
+step "sealed seed: the one that was opened is the one that was promised"
 test -s docs/sealed-seed.sha256
-if git ls-files --error-unmatch .sealed/seed.txt >/dev/null 2>&1; then
-  if [ ! -f docs/results/sealed/OPENED ]; then
-    echo "the sealed seed is tracked by git before the sealed run: stop"; exit 1
-  fi
+if git ls-files --error-unmatch .sealed/seed.txt >/dev/null 2>&1 && [ ! -f docs/results/sealed/OPENED ]; then
+  echo "the sealed seed is tracked by git before the sealed run: stop"; exit 1
 fi
-if [ -f .sealed/seed.txt ]; then
-  $PY - <<'EOF'
-import hashlib, pathlib, sys
-seed = pathlib.Path('.sealed/seed.txt').read_text().strip()
-want = pathlib.Path('docs/sealed-seed.sha256').read_text().strip()
-got = hashlib.sha256(seed.encode()).hexdigest()
-sys.exit(0 if got == want else 'sealed seed does not match its recorded hash')
-EOF
-  echo "seed matches the hash recorded in the first commit"
+if [ -f docs/results/sealed/OPENED ]; then
+  $PY scripts/seed_check.py
 fi
 
 step "words the pages must not use as claims"
