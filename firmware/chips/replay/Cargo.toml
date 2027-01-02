@@ -1,0 +1,11 @@
+[package]
+name = "replay"
+description = "Runs the ECU and the safety core on an emulated Cortex-M7 and compares every answer with the PC."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../../../crates/wire" }
+coldread-ecu = { path = "../../../crates/ecu" }
+coldread-safety = { path = "../../../crates/safety" }

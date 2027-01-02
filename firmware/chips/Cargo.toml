@@ -1,0 +1,17 @@
+# Programs for the real chips. A workspace of its own, because they need the ARM targets:
+#   rustup target add thumbv7em-none-eabihf thumbv8m.main-none-eabihf
+[workspace]
+resolver = "2"
+members = ["replay"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = "fat"
+codegen-units = 1
+panic = "abort"

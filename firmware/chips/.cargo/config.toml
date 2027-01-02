@@ -1,0 +1,6 @@
+# The Cortex-M7 of the Teensy has a floating-point unit for 32 and 64 bits. The plain target would do 64 bits in software.
+[target.thumbv7em-none-eabihf]
+rustflags = ["-C", "target-cpu=cortex-m7"]
+
+[target."thumbv8m.main-none-eabihf"]
+rustflags = ["-C", "target-cpu=cortex-m33"]
