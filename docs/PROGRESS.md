@@ -40,6 +40,7 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 | Level 1, Level 2 | done and published |
 | Level 3: turbo, desk rig, comparison, ablation | done, final development results published |
 | Sealed run | DONE, once. 1,200 engines: 859 correct, 0 wrong, 274 refused, 67 never finished. Published in the README and `docs/failures.md` |
+| Firmware | ARM build proved on an emulated chip, board layer written and tested. Chip layer not written. See `docs/firmware.md` |
 | Boards: DOUBLE and COLDREAD | designed, routed, checked with the repo's checker and with KiCad, rendered. Never built. See `hardware/PROGRESS.md` |
 
 ## Known weaknesses (found on development engines, left as they are)
@@ -55,7 +56,7 @@ Traps: `cargo build --example x` builds only that example, not the bench. Comman
 ## Next steps, in order
 
 1. Hardware on paper is done. Before ordering: a push button that is still made, and the layer stack of `hardware/HEAT.md`.
-2. Firmware: an ARM build of `crates/ecu` for the Teensy and `crates/safety` for the Pico. Needs a toolchain that is not on the development machine. Pin tables: `hardware/PINOUT.md`. It must stop a coil whose flyback stays at the clamp voltage or whose current passes 7 A (`hardware/HEAT.md`).
+2. Firmware, started: [firmware.md](firmware.md). Next is the chip layer for the Teensy and the Pico (`firmware/chips`), on top of `firmware/board`. Needs the ARM targets, which are not on the development machine.
 3. Build DOUBLE, then COLDREAD, and run the desk rig on real wires.
 
 Pending, and not claimed anywhere: a real board, a real engine, real chip timing.

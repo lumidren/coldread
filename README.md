@@ -280,7 +280,7 @@ The checks are tested too: a script sabotages each board, one way at a time, and
 
 - Simulated engines only. Nothing has run a real one.
 - The boards exist as files. None has been built. By calculation, COLDREAD needs a fan when a V8 is held at full power, and a coil without its plug would burn its switch ([hardware/HEAT.md](hardware/HEAT.md)).
-- There is no firmware for the real chips yet. The ARM build and real chip timing are pending.
+- The firmware is not finished, and nothing has run on a real chip. The ARM build gives the same answers as the PC on an emulated chip: <!--n:arm:steps:d-->8,100,000<!--/n--> steps, <!--n:arm:different:d-->0<!--/n--> different. Real chip timing is pending ([docs/firmware.md](docs/firmware.md)).
 - A bench research design. Not for road use. Not emissions certified.
 - Physical outputs are disabled by default and need a bench-enable link.
 - Electronic throttle only. Low-resistance injectors and coils with their own igniter are refused.
@@ -298,6 +298,8 @@ The checks are tested too: a script sabotages each board, one way at a time, and
 | `crates/rig` | Simulated wires with delay and noise, the judge, the walls. |
 | `crates/bench` | Every number on this page. |
 | `crates/link` | CAN that can only ask. Signed updates. |
+| `firmware/board` | Between the chips of the board and the pins the ECU believes in. |
+| `firmware/chips` | Programs for the real chips. So far: the ECU on an emulated one. |
 | `firmware/desk` | Both firmwares as separate processes. |
 | `crates/app`, `app/` | The demo. |
 | `hardware/` | Both boards: [KiCad files](hardware/coldread), [report](hardware/REPORT.md), [parts](hardware/PARTS.md), [pinout](hardware/PINOUT.md), and the tools that make them. |

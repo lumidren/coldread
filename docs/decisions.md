@@ -102,3 +102,15 @@ The seed published in `docs/results/sealed/OPENED` hashes to the value in the fi
 ## D22. Failures get the same weight as the zero
 
 The first version of the results table had only the zero in bold, and the figure drew "never finished" in green. Both now read as what they are. Counts that `sealed.json` does not hold (refusals by reason on healthy engines, which engines carried the wrongly read wires) come from the raw lines through `scripts/failures.py` into `docs/results/sealed_notes.json`.
+
+## D23. The long step is queued, not changed
+
+One step in every start takes up to a hundred million instructions. Splitting it would mean changing the frozen ECU, and the sealed result would no longer be about this ECU. So the firmware queues the pins and lets it catch up. Tried in simulation up to three cycles per instruction (`docs/results/late.json`). A rule that skips coil charges which arrive too late was tried as well. It changed no outcome and caused misfires, so it was left out.
+
+## D24. Permissions are standing, not answers
+
+On the board the safety core does not look at a command and then allow it. That would be late by a tick. It asks itself all the time what it would allow if everything were commanded, and sets that. The frozen rules are used as they are.
+
+## D25. An emulated chip in the full check
+
+`scripts/arm_check.py --quick` runs in the full check where QEMU and the ARM target are installed. Elsewhere it says that it was skipped. D8 left the ARM build pending because its machine had no ARM toolchain.

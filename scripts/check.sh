@@ -42,6 +42,7 @@ run_tests() {
 if [ $FAST = 1 ]; then
   run_tests -p coldread-wire -p coldread-safety -p coldread-ecu -p coldread-link
   run_tests -p coldread-rig --test walls
+  run_tests -p coldread-board --test pins --test guards
 else
   run_tests --workspace
 fi
@@ -69,6 +70,9 @@ print('correct %d of %d, wrong %d, missed deadlines %d' % (d['identified_correct
 sys.exit(0 if ok else 'smoke run failed')
 EOF
 rm -rf "$TMP"
+
+step "the ARM build gives the same answers, on an emulated chip (skipped without QEMU and the ARM target)"
+$PY scripts/arm_check.py --quick
 
 step "two processes, joined only by wires, match one process to the last bit"
 ./target/release/desk 6 20 | tail -2
