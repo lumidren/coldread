@@ -200,7 +200,7 @@ def design():
             r[role].append(s.ic('LM2901', nets, {'V+': '+5V', 'V-': 'GND'}).ref)
     outs = [x[2] for x in lines[:18]] + [x[2] for x in flies[:18]]
     r['pull'] = [s.pack('4.7k', [(x, '+3V3') for x in outs[4 * k:4 * k + 4]]).ref for k in range(9)]
-    r['flyref'] = [s.R('200k', 'BATT', 'FLYREF').ref, s.R('10k', 'FLYREF', 'GND').ref, s.C('10nF', 'FLYREF', 'GND').ref]
+    r['flyref'] = [s.R('240k', 'BATT', 'FLYREF').ref, s.R('10k', 'FLYREF', 'GND').ref, s.C('10nF', 'FLYREF', 'GND').ref]
 
     s.section('10  Scan chain', 'Forty lines, eighteen trips, eighteen flybacks and four switches, go into the Teensy through one shift chain, about once a microsecond.')
     scan = outs + ['DIN%dF' % n for n in range(1, N_DIN + 1)]
@@ -232,7 +232,7 @@ def design():
     r['vb'] = [s.R('30.1k', 'BATT', 'VBATS').ref, s.R('10k', 'VBATS', 'GND').ref, s.C('10nF', 'VBATS', 'GND').ref, s.R('10k', '+5V', 'V5H').ref, s.R('10k', 'V5H', 'GND').ref]
 
     s.section('12  Test current and the voltage across a load', 'One precise 20 mA sink, shared by the eighteen small transistors, used on one output at a time. Three switches pick a divider; an amplifier of 47 '
-              'compares it with the same divider on the battery. So a coil of half an ohm can be told from nothing.')
+              'compares it with the same divider on the battery. It rests at 1 V, so that dividers of one percent cannot push it below ground. So a coil of half an ohm can be told from nothing.')
     picks = ['V%d' % n for n in CH] + ['VBD', 'GND', 'GND', 'GND', 'GND', 'GND']
     r['mux'] = []
     for k in range(3):
@@ -241,7 +241,7 @@ def design():
         r['mux'].append(s.ic('HCT4051', nets, {'VCC': '+5V', 'VEE': 'GND'}).ref)
     am = s.ic('TLV9064', {3: 'VMUX', 2: 'VMB', 1: 'VMB', 5: 'VBD', 6: 'VBB', 7: 'VBB', 10: 'DP', 9: 'DN', 8: 'VDIF', 12: 'SREF', 13: 'SFB', 14: 'SGATE'}, {'V+': '+5V', 'V-': 'GND'})
     r['amp'] = am.ref
-    r['amp_r'] = [s.R('10k', 'VBB', 'DP', (am.ref, '10')).ref, s.R('470k', 'DP', 'GND', (am.ref, '10')).ref, s.R('10k', 'VMB', 'DN', (am.ref, '9')).ref, s.R('470k', 'DN', 'VDIF', (am.ref, '9')).ref]
+    r['amp_r'] = [s.R('10k', 'VBB', 'DP', (am.ref, '10')).ref, s.R('470k', 'DP', 'SREF', (am.ref, '10')).ref, s.R('10k', 'VMB', 'DN', (am.ref, '9')).ref, s.R('470k', 'DN', 'VDIF', (am.ref, '9')).ref]
     r['vbd'] = [s.R('510k', 'BATT', 'VBM', size='1206').ref, s.R('510k', 'VBM', 'VBD', size='1206').ref, s.R('39k', 'VBD', 'GND').ref]
     qk = s.part('2N7002', {1: 'SGATE', 2: 'SRC', 3: 'SINK'})
     r['sink'] = [qk.ref, s.R('49.9R', 'SRC', 'GND', (qk.ref, '2')).ref, s.R('1k', 'SRC', 'SFB', (am.ref, '13')).ref, s.C('1nF', 'SGATE', 'SFB', (am.ref, '14')).ref,

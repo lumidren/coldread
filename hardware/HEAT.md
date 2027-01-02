@@ -10,7 +10,7 @@ Written by `hardware/tools/heat.py`. **Calculated, not measured.** No board exis
 - **Do not put the coils side by side.** With a fan, eight of the hottest coils in a row give 169 C in the switch and 128 C in the board. With an injector between each two it is 154 C and 114 C, still over this project's limits but better. A metal plate under the switches covers even the row: 132 C and 92 C. The plate needs an insulating pad, and it must be earthed.
 - **A plug wire that falls off would burn its switch**, whatever the cooling. The coil's whole energy then ends in the switch, 8.6 W instead of 2.5 W, and the sum gives 277 C. The maker allows 175 C.
 - **One pulse can be too much as well.** The largest charge of a coil was 226 mJ. The switch is rated for 180 mJ when hot and 300 mJ when cold. 5 of 634 coils passed the hot rating, on 2 engines: they saturate near 6 A, which the ECU does not notice. With its plug in place a coil leaves only a part of that in the switch.
-- The ECU is frozen, so the cure for the last two belongs in the firmware of the board: if a flyback stays at the clamp voltage, or a coil passes 7 A, stop that coil. Until that exists, never run a coil without its plug.
+- The ECU is frozen, so the cure for the last two belongs in the firmware of the board: a coil that passes 7 A is opened, and a full charge followed by almost no flyback, six times running, rests that output. Both are written and tested in simulation (firmware/board/src/drive.rs), and neither has met a real coil. Until one has, never run a coil without its plug.
 
 ## COLDREAD
 

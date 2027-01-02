@@ -604,7 +604,7 @@ def findings(r):
             '**A plug wire that falls off would burn its switch**, whatever the cooling. The coil\'s whole energy then ends in the switch, %.1f W instead of %.1f W, and the sum gives %.0f C. The maker allows %.0f C.' % (h['watts'], plate['hottest_switch']['watts'], h['chip_c'], h['most_c']),
             '**One pulse can be too much as well.** The largest charge of a coil was %.0f mJ. The switch is rated for 180 mJ when hot and 300 mJ when cold. %d of %d coils passed the hot rating, on %d engines: they saturate near 6 A, which the ECU does not notice. With its plug in place a coil leaves only a part of that in the switch.' % (
                 1000 * e['largest_pulse_j'], e['over_hot_rating'], e['coils'], e['engines_over']),
-            'The ECU is frozen, so the cure for the last two belongs in the firmware of the board: if a flyback stays at the clamp voltage, or a coil passes 7 A, stop that coil. Until that exists, never run a coil without its plug.']
+            'The ECU is frozen, so the cure for the last two belongs in the firmware of the board: a coil that passes 7 A is opened, and a full charge followed by almost no flyback, six times running, rests that output. Both are written and tested in simulation (firmware/board/src/drive.rs), and neither has met a real coil. Until one has, never run a coil without its plug.']
 
 
 def calculate():

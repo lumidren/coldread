@@ -12,7 +12,10 @@ members = [
     "crates/bench",
     "crates/link",
     "firmware/desk",
+    "firmware/board",
 ]
+# Built only for the real chips: see firmware/chips/README.md
+exclude = ["firmware/chips"]
 
 [workspace.package]
 version = "0.1.0"

@@ -28,8 +28,8 @@
   "routed": 1775,
   "smallest_clearance_mm": 0.2,
   "smallest_high_voltage_mm": 1.0,
-  "track_m": 26.08,
-  "vias": 2446,
+  "track_m": 26.07,
+  "vias": 2450,
   "width_mm": 214.0
  },
  "command": "python3 hardware/tools/build.py",

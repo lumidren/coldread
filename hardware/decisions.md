@@ -98,3 +98,10 @@ The makers' documents for the rest were read. Changed because of them, all on th
 Left open: the push button, whose sheet could not be opened. One dealer lists it as no longer made. Nothing depends on it. The ceramic capacitors may come from any maker, in the size, voltage and material that the parts list gives.
 
 Two 510 k resistors share the flyback (H14). Each sees 202 V at the most the IGBT allows; Vishay rates this size for 200 V that stays. A flyback lasts well under a millisecond, so this is accepted.
+
+## H19. Two faults found by writing the firmware
+
+- The amplifier across a load (gain 47) rested at ground. Two dividers of one percent differ by more than a coil does, and when they differ the wrong way its output would have to go below ground. It rests at 1 V now: one end of R 470 k moved from ground to the reference of the 20 mA sink. The firmware reads each output without current first and takes that as its zero. `firmware/board/tests/engines.rs` shows wires misread without the change and none with it.
+- The flyback reference was 200 k over 10 k: the comparator saw a flyback only above 1.29 times the battery. A burning spark holds the wire only 3 to 12 V above it. With 240 k it is 1.09 times.
+
+Every rule check and both netlists had passed. Only code that had to use the circuit noticed.

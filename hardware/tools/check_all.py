@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main():
-    jobs = [('everything built from the descriptions is what is in the repo, and passes', ['build.py', '--check']), ('the checks notice a broken DOUBLE', ['selftest.py', 'double']),
+    jobs = [('everything built from the descriptions is what is in the repo, and passes', ['build.py', '--check']), ('the pin tables of the firmware are those of the board', ['firmware_pins.py', '--check']), ('the checks notice a broken DOUBLE', ['selftest.py', 'double']),
             ('the heat calculation still gives what is published, and its limits hold', ['heat.py', '--check'])]
     if '--deep' in sys.argv:
         jobs.append(('the checks notice a broken COLDREAD', ['selftest.py', 'coldread']))

@@ -1,0 +1,16 @@
+[package]
+name = "coldread-board"
+description = "Everything between the chips of the COLDREAD board and the pins the ECU believes in. No registers, no unsafe code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+coldread-wire = { path = "../../crates/wire" }
+coldread-safety = { path = "../../crates/safety" }
+
+[dev-dependencies]
+coldread-ecu = { path = "../../crates/ecu" }
+coldread-rig = { path = "../../crates/rig" }
+hidden-engine = { path = "../../crates/hidden-engine" }
+engines-dev = { path = "../../crates/engines-dev" }

@@ -52,7 +52,7 @@ What the netlist must keep true. Each is a test that can fail:
 | Parts, nets, pins | 626, 484, 2318 |
 | Board | 214 x 168 mm, 8 layers |
 | Connections routed | 1775 of 1775 |
-| Vias, track | 2446, 26.08 m |
+| Vias, track | 2450, 26.07 m |
 | Own copper checker: shorts, clearance, high voltage, opens | 0, 0, 0, 0 |
 | Own copper checker: planes, overlaps, mechanics | 0, 0, 0 |
 | Smallest gap, track to pad | 0.20 mm |
@@ -60,7 +60,7 @@ What the netlist must keep true. Each is a test that can fail:
 | Power paths wide enough | 48 of 48 |
 | Plane +3V3 | 102 barrels land on it, in 1 piece |
 | Plane +5V | 103 barrels land on it, in 1 piece |
-| Plane GND | 556 barrels land on it, in 1 piece |
+| Plane GND | 555 barrels land on it, in 1 piece |
 | KiCad 9.0.8 ERC | 0 errors, 0 warnings |
 | KiCad 9.0.8 DRC | 0 errors, 1 warnings, 0 unconnected |
 | KiCad: board against schematic | 0 mismatches |

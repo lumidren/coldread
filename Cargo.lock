@@ -42,6 +42,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "coldread-board"
+version = "0.1.0"
+dependencies = [
+ "coldread-ecu",
+ "coldread-rig",
+ "coldread-safety",
+ "coldread-wire",
+ "engines-dev",
+ "hidden-engine",
+]
+
+[[package]]
 name = "coldread-desk"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,1 @@
+{"command":"cargo run --offline --release -p coldread-board --example virtual -- 60","simulated":true,"engines":60,"ideal_wires":{"correct":55,"wrong":0,"refused":5,"unfinished":0},"through_the_board":{"correct":55,"wrong":0,"refused":5,"unfinished":0},"ended_differently":0,"runaway_cuts":304,"rests":0,"longest_frame_bytes":72}
